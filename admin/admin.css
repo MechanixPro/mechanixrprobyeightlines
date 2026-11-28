@@ -348,3 +348,17 @@ tr.is-paid td:first-child{box-shadow:inset 4px 0 0 var(--good)}
   /* Booking sheet tabs: fade the right edge so a cut-off tab reads as "scroll for more" */
   .dtabs{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);padding-right:24px}
 }
+
+@media(max-width:699px){
+  /* Step bar on booking cards: the current step's name is cut with an ellipsis inside its own pill, never over the dots */
+  button.row[data-lead] .steps.compact .step:not(.current){flex:0 0 6px}
+  button.row[data-lead] .steps.compact .step.current{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden}
+  button.row[data-lead] .steps.compact .step.current>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* Customers rows: say what each number is */
+  .cu-r{grid-template-columns:minmax(0,1fr) auto auto}
+  .cu-r>.cu-n,.cu-r>.cu-paid{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+  .cu-r>.cu-n::before,.cu-r>.cu-paid::before,.cu-r>.cu-last::before{font-size:var(--fs-1,11px);font-weight:400;color:var(--text3)}
+  .cu-r>.cu-n::before{content:"Bookings"}
+  .cu-r>.cu-paid::before{content:"Paid"}
+  .cu-r>.cu-last::before{content:"Last booking  "}
+}
