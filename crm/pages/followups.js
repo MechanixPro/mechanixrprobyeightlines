@@ -64,7 +64,7 @@ async function draw(root, ctx) {
 
 function shieldMonthBar(m) {
   const pct = m.cap > 0 ? Math.min(100, Math.round((Number(m.used) / Number(m.cap)) * 100)) : 0;
-  return `<p class="small fu-card">This month, approved: <b>${rupee(m.used)}</b> of the <b>${rupee(m.cap)}</b> Shield cap (${pct}%). <button class="btn ghost" type="button" data-shield-cap="1">Change the cap</button></p>`;
+  return `<p class="small fu-card fu-cap">This month, approved: <b>${rupee(m.used)}</b> of the <b>${rupee(m.cap)}</b> Shield cap (${pct}%). <button class="btn ghost" type="button" data-shield-cap="1">Change the cap</button></p>`;
 }
 function shieldCapDialog(m, done) {
   modal({

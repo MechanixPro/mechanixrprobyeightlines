@@ -140,3 +140,13 @@ body:not(.admin){font-size:var(--fs-4)}
   table.garages td,table.mechs td,table.webl td{padding:2px 0}
   table.garages td:first-child,table.mechs td:first-child,table.webl td:first-child,table.garages td[data-label="Stage"],table.mechs td[data-label="Stage"],table.webl td[data-label="Status"],table.mechs td:last-child{grid-column:1/-1}
 }
+
+/* Phone: Dashboard target tiles keep their number, the Shield cap line reads as one sentence, Follow-ups pills scroll in one row, Inbox tabs fade at the edge */
+.two-num{flex-wrap:wrap}.two-num b{flex:0 0 auto}
+.fu-card.fu-cap{display:block}
+@media(max-width:640px){
+  #view .fu-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #view .fu-tabs::-webkit-scrollbar{display:none}
+  #view .fu-tabs>*{flex:0 0 auto}
+  .wa-tabs{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);padding-right:24px}
+}
