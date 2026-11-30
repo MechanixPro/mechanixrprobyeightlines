@@ -366,3 +366,7 @@ tr.is-paid td:first-child{box-shadow:inset 4px 0 0 var(--good)}
 /* A KPI card that opens a list (Today dashboard). #view beats ds.css, which loads later. */
 #view button.kpi-btn{font:inherit;text-align:left;cursor:pointer;border:1px solid var(--line,#e5e7eb);background:var(--surface,#fff);color:inherit;min-height:44px}
 #view button.kpi-btn:hover{border-color:var(--brand,#14295A)}#view button.kpi-btn:focus-visible{outline:2px solid var(--brand,#14295A);outline-offset:2px}
+
+/* A cancelled booking reads as cancelled at a glance: red edge and tint instead of the green of a paid one. */
+.row.is-cancelled{border-left:4px solid var(--bad);background:var(--bad-bg)}
+.row.is-cancelled .ref{color:var(--bad-text,var(--bad))}

@@ -90,3 +90,12 @@ test('Enquiries has a Done filter for leads that collected any amount; Call now 
   assert.ok(nameMissing('WhatsApp customer')); assert.ok(nameMissing('  ')); assert.ok(!nameMissing('Rahul Kumar'));
   const w = read('crm/pages/webleads.js'); assert.match(w, /wl-stats/); assert.match(w, /stepper\(r, true\)/); assert.match(w, /p_filter: 'all'/);
 });
+
+test('a cancelled booking shows in red in the Bookings list and never counts as paid and waiting for a garage', async () => {
+  const fs = await import('node:fs');
+  const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  assert.match(read('admin/admin.js'), /l\.status === 'cancelled' \? ' is-cancelled' : paidInfo\(l\)\.paid \? ' is-paid' : ''/);
+  assert.match(read('admin/admin.css'), /\.row\.is-cancelled\{border-left:4px solid var\(--bad\);background:var\(--bad-bg\)\}/);
+  const { paidInfo } = await import('../admin/board.js');
+  assert.equal(paidInfo({ status: 'cancelled', confirm_fee: 49, confirm_paid_at: 'x', paid_amount: 49 }).needsMechanic, false);
+});
