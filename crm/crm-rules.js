@@ -51,6 +51,12 @@ export function confirmBlockReason(lead, me) {
   if (!me || !me.canCreate) return 'Your role cannot give booking IDs. Ask a supervisor to confirm this booking.';
   return 'This lead is with another agent, so only they or a supervisor can give its booking ID. Ask them, or a supervisor, to confirm it.';
 }
+/** What the New booking form says when the customer already has an open lead. `open` is true when the agent may open it. */
+export function duplicateNotice(r) {
+  const who = r && r.owner_name ? r.owner_name : '';
+  if (r && r.visible !== false) return { open: true, text: 'This customer already has an open booking' + (who ? ' with ' + who : '') + '. Opening it.' };
+  return { open: false, text: 'This customer already has an open booking' + (who ? ' with ' + who : ' that is not assigned to you') + '. No new booking was made. Ask ' + (who || 'a supervisor') + ' or a supervisor to add to it.' };
+}
 /** Mark as junk and Restore are admin only (not the other desk roles). A confirmed booking is never junk. */
 export const canMarkJunk = (lead, isAdmin) => isAdmin === true && !!lead && lead.status !== 'junk' && !bookingLabel(lead) && !BOOKED.includes(lead.status);
 export const canRestoreJunk = (lead, isAdmin) => isAdmin === true && isJunk(lead);

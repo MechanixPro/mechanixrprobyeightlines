@@ -1,5 +1,5 @@
 import { rpc, esc, modal, field, toast, rupee, SLOTS, clean } from '../ui.js';
-import { rankTechs } from '../crm-rules.js';
+import { rankTechs, duplicateNotice } from '../crm-rules.js';
 
 let catalog = null;
 const getCatalog = async () => (catalog ||= await rpc('crm_booking_catalog'));
@@ -41,7 +41,8 @@ export async function newBooking(ctx, pre = {}) {
     onSubmit: async (form, d, close) => {
       const r = await rpc('crm_create_booking', { p: { ...d, addons: d.addons || [] } });
       close();
-      if (r.duplicate) { toast('This customer already has an open booking. Opening it.'); } else { toast('Lead created. Confirm the booking when it is agreed.' + (r.coupon_discount ? ` Coupon saved ${rupee(r.coupon_discount)}.` : '')); }
+      if (r.duplicate) { const n = duplicateNotice(r); toast(n.text, !n.open); ctx.reload(); if (n.open) ctx.openLead(r.id); return; }
+      toast('Lead created. Confirm the booking when it is agreed.' + (r.coupon_discount ? ` Coupon saved ${rupee(r.coupon_discount)}.` : ''));
       ctx.reload(); ctx.openLead(r.id);
     } });
   return m;
