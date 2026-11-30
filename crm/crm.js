@@ -5,6 +5,7 @@ import { nextAction, stepGuard, lostReasonCheck, callQueue, vehicleOf, VEHICLE_L
 import { vehicleTag, stepper, setClient, rpc, $, $$, esc, rupee, when, toast, clean, debounce, modal, field, confirmBox, SLOTS } from './ui.js';
 import { tellUrl, customerDetailsMessage, partnerDetailsMessage } from './tell-mechanic.js';
 import { garageRequestMessage } from './commission.js';
+import { nameDialog, nameMissing } from './pages/leadname.js';
 import * as dashboard from './pages/dashboard.js';
 import * as leads from './pages/leads.js';
 import * as webleads from './pages/webleads.js';
@@ -356,7 +357,7 @@ function card(l) {
   const src = sourceName(l.utm_source || l.source), camp = l.campaign || '';
   const mine = l.crm_owner && l.crm_owner === S.me.user_id, take = !l.crm_owner && can('take_leads');
   return `<article class="lead-card tone-${t.tone}" data-id="${l.id}">
-    <div class="lc-top"><div><h2>${esc(l.name)}${vehicleTag(vehicleOf(l))}</h2><p class="muted small">${esc([l.bike, l.service_name, l.area].filter(Boolean).join(' · ') || 'No details yet')}</p></div><span class="chip st-${l.status}">${STATUS_LABEL[l.status]}</span></div>
+    <div class="lc-top"><div><h2>${esc(l.name)}${vehicleTag(vehicleOf(l))}</h2>${can('edit_leads') || can('take_leads') ? `<button class="btn ghost" type="button" data-act="editName">${nameMissing(l.name) ? 'Add name' : 'Edit name'}</button>` : ''}<p class="muted small">${esc([l.bike, l.service_name, l.area].filter(Boolean).join(' · ') || 'No details yet')}</p></div><span class="chip st-${l.status}">${STATUS_LABEL[l.status]}</span></div>
     <div class="lc-meta"><span class="chip soft">${esc(src)}${camp ? ' · ' + esc(camp) : ''}</span><span class="small muted">${ago(l.created_at)}</span>${l.crm_owner && !mine ? `<span class="small muted">with ${esc(l.owner_name || 'a colleague')}</span>` : ''}</div>
     ${stepper(l)}<div class="timer t-${t.tone}">${esc(t.label)}</div>${S.waiting.some((w) => w.id === l.id) ? '<div class="timer t-late">Customer replied on WhatsApp. Answer now</div>' : ''}
     ${nextBtn(l)}
@@ -764,6 +765,7 @@ document.addEventListener('click', async (e) => {
     if (act === 'chatRefresh') { await refreshChat(true); return toast('Checked.'); }
     if (act === 'tplFollowup') return await sendTemplate('followup');
     if (act === 'tplRating') return await sendTemplate('rating');
+    if (act === 'editName') return nameDialog(S.detail.lead, async () => { await afterChange(false); });
     if (act === 'garagePay') return await garagePay(b);
     if (act === 'askPay') return await askPay(b);
     if (act === 'payLink') return sendPaymentLink(ctx, S.detail.lead, () => afterChange(false));

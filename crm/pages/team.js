@@ -111,7 +111,8 @@ function automationPanel(a) {
   const camp = a.campaigns || {};
   const row = (k, t, hint) => `<label class="check auto-sw"><input type="checkbox" data-sw="${k}" ${sw[k] ? 'checked' : ''}><span><b>${t}</b><small>${hint}</small></span></label>`;
   return `<h3>Automation</h3><div class="card auto">
-    <div class="auto-grid">${row('rating', 'Ask for a rating after each job', 'Two hours after a job is completed, once, 9 AM to 8 PM. Low ratings open a ticket and email the supervisors.')}
+    <div class="auto-grid">${row('auto_assign', 'Give new leads to the team in turn', 'Every minute, a new lead nobody owns goes to the next Sales team member who is working today (not off or on leave in the roster). Leads older than 2 days are left for you to assign.')}
+      ${row('rating', 'Ask for a rating after each job', 'Two hours after a job is completed, once, 9 AM to 8 PM. Low ratings open a ticket and email the supervisors.')}
       ${row('sla', 'Alert when a customer waits', 'An email to the supervisors after 15 minutes without an answer, or a new lead with no owner.')}
       ${row('journey', 'Keep the customer posted on WhatsApp', 'Sends a message when the quote is ready, when the booking is confirmed with the mechanic’s name, and when the service is done. Each once per job.')}
       ${row('report', 'Daily report at 9:30 PM', 'Leads, bookings, ratings and each Care Buddy’s day, emailed to the supervisors.')}</div>

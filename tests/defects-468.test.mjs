@@ -18,7 +18,7 @@ test('item 8a: "Booked" is one entry in the status dropdown and one pill, and th
 test('item 4: Crew Web leads opens on every web booking, with a Booked chip, so a paid booking is not hidden', () => {
   const w = src('crm/pages/webleads.js');
   assert.match(w, /filter: 'all'/);
-  assert.match(w, /\['booked', 'Booked'/);
+  assert.match(w, /\['booked', `Booked/);
 });
 
 test('item 6: the Customer code box offers make, show, send on WhatsApp and new code on a booked booking', () => {

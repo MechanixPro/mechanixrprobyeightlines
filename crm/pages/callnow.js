@@ -1,4 +1,5 @@
 import { rpc, esc, head, empty, toast, clean, vehicleTag } from '../ui.js';
+import { nameDialog, nameMissing } from './leadname.js';
 import { callQueue, waitInfo, sourceName, vehicleOf, telUrl, waUrl, firstMessage, WAIT_AMBER, WAIT_RED } from '../crm-rules.js';
 
 // Call now: open leads nobody has contacted yet, oldest first, with a timer that keeps counting while the page is open.
@@ -27,6 +28,7 @@ export async function render(root, ctx) {
     const id = b.dataset.id;
     try {
       if (b.dataset.cq === 'open') return ctx.openLead(id, b.dataset.kind || 'call');
+      if (b.dataset.cq === 'name') { const lead = rows.find((r) => r.id === id); return nameDialog({ id, name: lead ? lead.name : '' }, () => ctx.reload()); }
       if (b.dataset.cq === 'take') { await rpc('crm_claim', { p_id: id }); toast('It is yours. Call the customer now.'); await ctx.reload(); return ctx.openLead(id, 'call'); }
       if (b.dataset.cq === 'assign') {
         const to = root.querySelector('#as_' + id).value; if (!to) return toast('Choose who gets this lead.', true);
@@ -41,7 +43,7 @@ function row(l, me, ctx, agents) {
   const take = l.unowned && ctx.can('take_leads'), assign = l.unowned && ctx.can('assign_leads') && agents.length;
   return `<article class="cq-row w-${l.wait.tone}${l.unowned ? ' unowned' : ''}" data-id="${l.id}">
     <div class="cq-wait" data-created="${esc(l.created_at)}" title="Time since the lead arrived">${esc(l.wait.label)}</div>
-    <div><b>${esc(l.name)}</b>${vehicleTag(vehicleOf(l))} <small class="muted">${esc(src)}</small>
+    <div><b>${esc(l.name)}</b>${vehicleTag(vehicleOf(l))} <small class="muted">${esc(src)}</small>${nameMissing(l.name) ? ' <span class="chip late">Name missing</span>' : ''} <button class="btn ghost" type="button" data-cq="name" data-id="${l.id}" aria-label="${nameMissing(l.name) ? 'Add the customer name' : 'Edit the customer name'}">${nameMissing(l.name) ? 'Add name' : 'Edit name'}</button>
       <p class="small muted">${esc([l.bike, l.service_name, l.area].filter(Boolean).join(' · ') || 'No details yet')}</p>
       <p class="small">${l.unowned ? '<b class="badtxt">No owner yet</b>' : mine ? 'With you' : 'With ' + esc(l.owner_name || 'a colleague')}</p></div>
     <div class="cq-act">

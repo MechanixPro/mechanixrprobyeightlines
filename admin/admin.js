@@ -647,7 +647,7 @@ function filtered(statusOverride) {
   const ST = statusOverride === undefined ? S.status : statusOverride;
   const q = S.q.trim().toLowerCase(), dr = dateRange();
   const overdueSet = ST === 'overdue' ? new Set(salesModel().accounts.filter((a) => a.statusLabels.includes('Overdue')).map((a) => a.lead_id)) : null;
-  const statusOk = (l) => ST === 'today' ? (S.tab === 'enquiries' ? enquiredToday(l) : madeToday(l) && isBookedLead(l)) : ST === 'overdue' ? overdueSet.has(l.id) : ST === 'all' || (ST === 'open' ? ['new', 'contacted', 'quoted', 'payment_sent'].includes(l.status) : ST === 'paid' ? ['paid', 'scheduled'].includes(l.status) : l.status === ST);   // "Booked" covers both stored values
+  const statusOk = (l) => ST === 'enq_done' ? (isBookedLead(l) || Number(l.paid_amount) > 0 || !!l.confirm_paid_at) : ST === 'today' ? (S.tab === 'enquiries' ? enquiredToday(l) : madeToday(l) && isBookedLead(l)) : ST === 'overdue' ? overdueSet.has(l.id) : ST === 'all' || (ST === 'open' ? ['new', 'contacted', 'quoted', 'payment_sent'].includes(l.status) : ST === 'paid' ? ['paid', 'scheduled'].includes(l.status) : l.status === ST);   // "Booked" covers both stored values
   return (ST === 'junk' ? S.junkLeads || [] : S.leads).filter((l) => statusOk(l) &&
     (!S.vehicle || vehicleOf(l) === S.vehicle) &&
     (!dr || (l.preferred_date && l.preferred_date >= dr.from && l.preferred_date <= dr.to)) &&

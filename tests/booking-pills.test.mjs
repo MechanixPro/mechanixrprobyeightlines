@@ -6,7 +6,7 @@ const src = readFileSync(new URL('../admin/admin.js', import.meta.url), 'utf8');
 
 test('every pill value is a status the list filter understands', () => {
   const f = src.slice(src.indexOf('function filtered('), src.indexOf('function renderList() {'));
-  for (const [v] of PILLS) if (!['open', 'all', 'overdue', 'junk', 'cancelled', 'paid', 'today'].includes(v)) assert.ok(['new', 'contacted', 'quoted', 'payment_sent', 'completed', 'lost'].includes(v), v);
+  for (const [v] of PILLS) if (!['open', 'all', 'overdue', 'junk', 'cancelled', 'paid', 'today', 'enq_done'].includes(v)) assert.ok(['new', 'contacted', 'quoted', 'payment_sent', 'completed', 'lost'].includes(v), v);
   assert.match(f, /'open'/); assert.match(f, /'overdue'/); assert.match(f, /'junk'/); assert.match(f, /ST === 'today'/);
 });
 test('pills show counts, mark the active one, hide empty rare ones', () => {
@@ -73,4 +73,20 @@ test('Today counts only confirmed bookings; Service Watch ignores closed booking
   const m = fs.readFileSync(new URL('../supabase/migrations/20270161000000_service_watch_closed_remove_bookings.sql', import.meta.url), 'utf8');
   assert.match(m, /l\.status in \('paid','scheduled'\) and l\.created_at/); assert.doesNotMatch(m, /l\.status in \('paid','scheduled','completed'\) and l\.created_at/);
   assert.match(m, /exception when foreign_key_violation then held := true/); assert.match(m, /invoice_numbers n where n\.lead_id = i/); assert.match(m, /if not public\.is_admin\(\) then raise exception/);
+});
+
+test('Enquiries has a Done filter for leads that collected any amount; Call now hands leads out in turn and a name can be set; Web leads has a summary and one bar per lead', async () => {
+  const fs = await import('node:fs');
+  const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const { PILLS_FOR } = await import('../admin/booking-pills.js');
+  assert.ok(PILLS_FOR.enquiries.includes('enq_done')); assert.ok(!PILLS_FOR.leads.includes('enq_done'));
+  assert.match(read('admin/admin.js'), /ST === 'enq_done' \? \(isBookedLead\(l\) \|\| Number\(l\.paid_amount\) > 0 \|\| !!l\.confirm_paid_at\)/);
+  const m = read('supabase/migrations/20270162000000_call_now_round_robin_and_names.sql');
+  assert.match(m, /order by cu\.last_assigned_at nulls first/); assert.match(m, /cu\.role = 'sales'/); assert.match(m, /r\.status in \('off', 'leave'\)/); assert.match(m, /created_at > now\(\) - interval '48 hours'/);
+  assert.match(m, /coalesce\(source, ''\) <> 'website'/); assert.match(m, /desk_auto_assign/); assert.match(m, /cron\.schedule\('desk-auto-assign', '\* \* \* \* \*'/);
+  assert.match(m, /function public\.crm_set_lead_name/); assert.match(m, /200B-\\u200F/);
+  assert.match(read('crm/pages/team.js'), /row\('auto_assign'/); assert.match(read('crm/pages/callnow.js'), /data-cq="name"/); assert.match(read('crm/crm.js'), /act === 'editName'/);
+  const { nameMissing } = await import('../crm/pages/leadname.js');
+  assert.ok(nameMissing('WhatsApp customer')); assert.ok(nameMissing('  ')); assert.ok(!nameMissing('Rahul Kumar'));
+  const w = read('crm/pages/webleads.js'); assert.match(w, /wl-stats/); assert.match(w, /stepper\(r, true\)/); assert.match(w, /p_filter: 'all'/);
 });

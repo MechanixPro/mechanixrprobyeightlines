@@ -156,3 +156,25 @@ body:not(.admin){font-size:var(--fs-4)}
 .modal-back>.modal .modal-head h2{margin:0}
 .modal-back>.modal .modal-head .btn{flex:0 0 auto;min-height:44px}
 .modal-back>.modal .row.end{position:sticky;bottom:calc(-1 * var(--s4,16px));z-index:2;margin:var(--s3,12px) calc(-1 * var(--s4,16px)) calc(-1 * var(--s4,16px));padding:var(--s3,12px) var(--s4,16px);background:var(--surface,#fff);border-top:1px solid var(--border,#e5e7eb)}
+
+/* Web leads: a summary strip, one thin progress bar per lead, and cards on a phone. */
+.wl-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
+.wl-stat{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border:1px solid var(--border,#e5e7eb);border-radius:14px;background:var(--surface,#fff)}
+.wl-stat b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}.wl-stat span{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text3,#64748b)}.wl-stat small{font-size:12px;color:var(--text3,#64748b)}
+.wl-table td,.wl-table th{vertical-align:middle}.wl-table .wl-ref{white-space:nowrap;font-variant-numeric:tabular-nums}.wl-table .wl-when{white-space:nowrap}
+.wl-sub{display:block;margin-top:2px;font-size:12px;font-weight:400;color:var(--text3,#64748b)}
+.wl-bar{display:block;height:5px;width:96px;margin-top:8px;border-radius:99px;background:var(--border,#e5e7eb);overflow:hidden}.wl-bar>i{display:block;height:100%;border-radius:99px;background:var(--brand,#14295A)}
+.wl-row{cursor:pointer}.wl-row:hover{background:rgba(20,41,90,.04)}
+@media(max-width:700px){
+  .wl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wl-table thead{display:none}.wl-table,.wl-table tbody,.wl-table tr,.wl-table td{display:block;width:100%}
+  .wl-table tr.wl-row{margin:0 0 12px;padding:12px 14px;border:1px solid var(--border,#e5e7eb);border-radius:14px;background:var(--surface,#fff)}
+  .wl-table td{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:6px 0;border:0;text-align:right}
+  .wl-table td::before{content:attr(data-label);flex:0 0 84px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text3,#64748b);text-align:left}
+  .wl-table td>*{max-width:62%}
+}
+
+/* The steps in the Web leads table: small dots, with only the current step named, so the Stage column stays tidy. */
+.wl-table .steps.compact{display:flex;gap:4px;margin:8px 0 0;padding:0;list-style:none;flex-wrap:nowrap}
+.wl-table .steps.compact .step{flex:0 0 14px;height:6px;padding:0;border-radius:99px;font-size:0;overflow:hidden;min-width:0}
+.wl-table .steps.compact .step.current{flex:0 0 auto;height:auto;padding:2px 8px;font-size:11px;white-space:nowrap}
