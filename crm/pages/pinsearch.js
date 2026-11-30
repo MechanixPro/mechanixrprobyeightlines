@@ -12,6 +12,6 @@ export function findByPin() {
       const dist = (km) => (km == null ? '' : ' · ' + km + ' km');
       out.innerHTML = `${r.pinKnown ? '' : '<p class="small muted">This PIN has no map point yet, so distances are not shown.</p>'}
         <h3>Technicians</h3>${r.techs.length ? `<ul class="timeline">${r.techs.map((t) => `<li><b>${esc(t.name)}</b>${t.area ? ' · ' + esc(t.area) : ''}${t.covers ? ' · <span class="goodtxt">covers ' + esc(d.pin) + '</span>' : ''}${dist(t.km)} · ${t.jobs ? t.jobs + (t.jobs === 1 ? ' job' : ' jobs') + ' today' : 'free today'}</li>`).join('')}</ul>` : '<p class="muted small">No live technicians yet.</p>'}
-        <h3>Garages</h3>${r.garages.length ? `<ul class="timeline">${r.garages.map((g) => `<li><b>${esc(g.name)}</b> · ${esc(g.pincode)}${dist(g.km)}</li>`).join('')}</ul>` : '<p class="muted small">No garages near this PIN yet.</p>'}`;
+        <h3>Garages</h3>${r.garages.length ? `<ul class="timeline">${r.garages.map((g) => `<li><b>${esc(g.name)}</b> · ${esc(g.pincode)}${dist(g.km)}${g.alsoTech ? ' · <span class="goodtxt">also a technician' + (g.techCovers ? ', covers ' + esc(d.pin) : '') + '</span>' : ''}</li>`).join('')}</ul>` : '<p class="muted small">No garages near this PIN yet.</p>'}`;
     } });
 }

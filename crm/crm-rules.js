@@ -216,9 +216,13 @@ export function nearestByPin(pin, techs, garages, geo) {
   if (!/^[0-9]{6}$/.test(p)) throw new Error('Enter a 6-digit PIN code.');
   const centre = (geo || {})[p] || null, km = (q) => (centre && q && geo[q] ? kmBetween(centre, geo[q]) : null);
   const byKm = (a, b) => (a.km == null) - (b.km == null) || (a.km ?? 0) - (b.km ?? 0);
-  const t = (techs || []).map((x) => ({ id: x.id, name: x.name, area: x.area || '', covers: (x.pincodes || []).includes(p), km: km((x.pincodes || [])[0]), jobs: (x.jobs || []).length }));
+  // A technician who is also a garage (saved link, or the same mobile, last 10 digits) is ONE partner: listed once, under Garages, marked as also a technician.
+  const ten = (v) => String(v || '').replace(/\D/g, '').slice(-10), gList = garages || [], gById = new Map(gList.map((x) => [x.id, x])), gByPhone = new Map(gList.filter((x) => ten(x.mobile).length === 10).map((x) => [ten(x.mobile), x]));
+  const merged = new Map(), garageOf = (x) => (x.converted_to_garage && gById.get(x.converted_to_garage)) || (ten(x.phone).length === 10 ? gByPhone.get(ten(x.phone)) : null) || null;
+  const t = (techs || []).filter((x) => { const gg = garageOf(x); if (!gg) return true; merged.set(gg.id, { covers: (x.pincodes || []).includes(p), jobs: (x.jobs || []).length }); return false; })
+    .map((x) => ({ id: x.id, name: x.name, area: x.area || '', covers: (x.pincodes || []).includes(p), km: km((x.pincodes || [])[0]), jobs: (x.jobs || []).length }));
   t.sort((a, b) => (b.covers - a.covers) || byKm(a, b));
-  const g = (garages || []).map((x) => ({ id: x.id, name: x.name, pincode: x.pincode || '', km: x.pincode === p ? 0 : km(x.pincode) })).sort(byKm);
+  const g = gList.map((x) => ({ id: x.id, name: x.name, pincode: x.pincode || '', km: x.pincode === p ? 0 : km(x.pincode), alsoTech: merged.has(x.id), techCovers: !!(merged.get(x.id) || {}).covers, techJobs: (merged.get(x.id) || {}).jobs || 0 })).sort(byKm);
   return { pinKnown: !!centre, techs: t, garages: g };
 }
 

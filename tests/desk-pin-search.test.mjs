@@ -35,3 +35,12 @@ test('Crew ships the PIN centre file and shows Find by PIN on My day and Mechani
   assert.match(read('crm/crm.js'), /Find by PIN/); assert.match(read('crm/pages/mechanics.js'), /Find by PIN/);
   assert.match(read('crm/pages/pinsearch.js'), /nearestByPin\(/); assert.match(read('crm/pages/pinsearch.js'), /No garages near this PIN yet\./);
 });
+
+test('a technician who is also a garage shows once, under Garages, by saved link or by the same mobile', () => {
+  const techs = [{ id: 't1', name: 'Raju', phone: '+91 98765 43210', pincodes: ['560102'], jobs: [] }, { id: 't2', name: 'Ali', phone: '9000000001', converted_to_garage: 'g2', pincodes: ['560102'], jobs: [{}] }, { id: 't3', name: 'Solo', phone: '9000000002', pincodes: ['560102'], jobs: [] }];
+  const garages = [{ id: 'g1', name: 'Raju Garage', mobile: '9876543210', pincode: '560102' }, { id: 'g2', name: 'Ali Garage', mobile: '9111111111', pincode: '560103' }];
+  const r = nearestByPin('560102', techs, garages, {});
+  assert.deepEqual(r.techs.map((t) => t.name), ['Solo']);
+  const g = Object.fromEntries(r.garages.map((x) => [x.id, x]));
+  assert.equal(g.g1.alsoTech, true); assert.equal(g.g1.techCovers, true); assert.equal(g.g2.alsoTech, true); assert.equal(g.g2.techJobs, 1);
+});
