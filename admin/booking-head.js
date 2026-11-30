@@ -53,10 +53,13 @@ export function moneyHtml(m) {
 const DOOR = { none: 'No code yet', open: 'Code ready, not used yet', locked: 'Locked after 5 wrong tries', expired: 'Code expired', verified: 'Verified at the door' };
 const DOOR_TONE = { verified: 'good', open: 'warn', none: '', locked: 'bad', expired: 'bad' };
 /** Customer code card: shows only the state, never the code itself. door: none | open | locked | expired | verified (or missing = not loaded). */
-export function codeCardHtml(door) {
+export function codeCardHtml(door, { actions = false } = {}) {
   const known = Object.prototype.hasOwnProperty.call(DOOR, door);
   const tone = known ? DOOR_TONE[door] : '';
-  return `<div class="mx-card3"><h3>Customer code</h3><p class="mx-card3__v${tone ? ' mx-card3__v--' + tone : ''}">${esc(known ? DOOR[door] : 'Not loaded yet')}</p><p class="mx-card3__s">The customer shares a 4-digit code before the bike leaves. It is never shown here.</p></div>`;
+  // A booked booking (made online or by hand) can make, show, send and renew the code from this box. The code itself is only shown in the dialog.
+  const btn = (act, text, primary) => `<button class="mx-btn mx-btn--${primary ? 'primary' : 'ghost'}" type="button" data-flow="${act}">${text}</button>`;
+  const row = actions && door !== 'verified' ? `<div class="mx-card3__a">${known && door !== 'none' ? btn('doorCode', 'Show code') + btn('sendDoorCode', 'Send on WhatsApp') + btn('newDoorCode', 'New code') : btn('newDoorCode', 'Make customer code', true)}</div>` : '';
+  return `<div class="mx-card3"><h3>Customer code</h3><p class="mx-card3__v${tone ? ' mx-card3__v--' + tone : ''}">${esc(known ? DOOR[door] : 'Not loaded yet')}</p><p class="mx-card3__s">The customer shares a 4-digit code before the bike leaves. It is never shown here.</p>${row}</div>`;
 }
 /** Partner card: who the job is assigned to. p: { name, kind: 'garage'|'technician', phone }. Phone is shown in full to staff who can already see it. */
 export function partnerCardHtml(p) {
