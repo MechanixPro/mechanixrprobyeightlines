@@ -77,7 +77,7 @@ test('the Done booking sends the payment link to the mechanic or garage for the 
   const a = src('admin/admin.js');
   assert.match(a, /data-act="mechPayLink" data-amt="\$\{Math\.round\(owes \* 100\) \/ 100\}"/);
   assert.match(a, /const ask = !owes && l\.status === 'completed' && left > 0\.5/);
-  assert.match(a, /There is no payment link for garages yet/);
+  assert.match(a, /garage-pay-link/);
   const f = src('supabase/functions/mechanic-pay-link/index.ts');
   assert.match(f, /createCollectLink/); assert.doesNotMatch(f, /createPaymentLink\(/);   // the collect gateway, where the remittance is recorded
 });
@@ -89,4 +89,13 @@ test('Dispatch has All, Today and Overdue, in Admin and Crew', () => {
     assert.match(f, /const df = e\.target\.closest\('\[data-dfilter\]'\)/);
   }
   assert.equal(src('admin/flow-core.js'), src('crm/flow-core.js'));
+});
+
+test('a garage can pay the company share through a Cashfree link, and it is recorded against the garage', () => {
+  const f = src('supabase/functions/garage-pay-link/index.ts');
+  assert.match(f, /createCashfreeLink/); assert.match(f, /purpose: 'remittance', garage_id: g\.id/); assert.match(f, /from\('admins'\)/);
+  assert.match(src('supabase/functions/_shared/cashfree-settle.ts'), /purpose === 'remittance' \? await applyRemittance\(db, \{ \.\.\.p, mechanicId, garageId \}\)/);   // never falls through to "booking paid"
+  assert.match(src('supabase/functions/_shared/payment-effects.ts'), /garage_id: p\.garageId \|\| null/);
+  const m = src('supabase/migrations/20270156000000_garage_remittance.sql');
+  assert.match(m, /add column if not exists garage_id/); assert.match(m, /mechanic_id is not null or garage_id is not null/);
 });

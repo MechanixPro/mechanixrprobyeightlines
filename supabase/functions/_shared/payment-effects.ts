@@ -48,9 +48,10 @@ export async function applyFinalPaid(db: Db, p: Paid): Promise<Effect> {
   return { ok: true, already: false, amount: p.amount, leadRef: fl.ref };
 }
 
-/** A mechanic paying the company's share: a remittance for that mechanic and booking. The booking stays as it is. */
-export async function applyRemittance(db: Db, p: Paid & { mechanicId: string }): Promise<Effect> {
-  const { error } = await db.from('ledger_entries').insert({ lead_id: p.leadId, mechanic_id: p.mechanicId, entry_type: 'remittance', amount: p.amount, method: p.method + ' payment link', reference: p.paymentId, gateway_txn_id: p.paymentId, source: 'gateway', note: 'Company share paid by the mechanic through a payment link' });
+/** A mechanic or garage paying the company's share: a remittance for that partner and booking. The booking stays as it is. */
+export async function applyRemittance(db: Db, p: Paid & { mechanicId?: string; garageId?: string }): Promise<Effect> {
+  if (!p.mechanicId && !p.garageId) return { ok: false, status: 404, error: 'No mechanic or garage on this payment link.' };
+  const { error } = await db.from('ledger_entries').insert({ lead_id: p.leadId, mechanic_id: p.mechanicId || null, garage_id: p.garageId || null, entry_type: 'remittance', amount: p.amount, method: p.method + ' payment link', reference: p.paymentId, gateway_txn_id: p.paymentId, source: 'gateway', note: p.garageId && !p.mechanicId ? 'Company share paid by the garage through a payment link' : 'Company share paid by the mechanic through a payment link' });
   if (error && error.code === '23505') return { ok: true, already: true, amount: p.amount };
   if (error) { console.error('remittance insert failed', error.code); return { ok: false, status: 500, error: 'Could not record the payment.' }; }
   await db.from('audit_log').insert({ actor: null, action: 'mechanic_remitted', details: { lead: p.leadId, amount: p.amount, payment_id: p.paymentId } });

@@ -1600,11 +1600,20 @@ const ACT = {
   async mechPayLink(btn) {
     const l = S.leads.find((x) => x.id === btn.dataset.id); if (!l) return;
     let m = S.mechanics.find((x) => x.id === l.mechanic_id);
-    if (!m && l.garage_id) {   // a garage job: there is no payment link for garages yet (the ledger records mechanics), so the message asks the garage to pay the company share
+    if (!m && l.garage_id) {   // a garage job: a Cashfree payment link for the company share, sent to the garage on WhatsApp
       if (!l.garage_mobile) return toast('No phone number is saved for the garage');
       const amtG = Math.round(Number(btn.dataset.amt || 0) * 100) / 100, g = String(l.garage_name || 'there').split(' ')[0];
-      window.open(waLink(l.garage_mobile, `Hi ${g}, ${bkg(l)} is complete. The customer paid you at the garage, so the company share of ${rupee2(amtG)} is due to Mechanix Pro. Please pay it and reply with the payment reference.`), '_blank', 'noopener');
-      return toast('WhatsApp is open with the message. There is no payment link for garages yet, so the garage pays and replies with the reference.');
+      let urlG = '', why = '';
+      if (amtG >= 1) {
+        btn.disabled = true; const oldG = btn.textContent; btn.textContent = 'Making link…';
+        const { data, error } = await sb.functions.invoke('garage-pay-link', { body: { lead_id: l.id, amount: amtG } });
+        btn.disabled = false; btn.textContent = oldG;
+        const reason = (data && data.error) || (error?.context?.json ? (await error.context.json().catch(() => null))?.error : '') || (error && error.message) || '';
+        if (error || !data || data.error) why = reason || 'try again'; else urlG = data.url;
+      }
+      const text = `Hi ${g}, ${bkg(l)} is complete. The customer paid you at the garage, so the company share of ${rupee2(amtG)} is due to Mechanix Pro.` + (urlG ? `\n\nPlease pay it here:\n${urlG}` : ' Please pay it and reply with the payment reference.');
+      window.open(waLink(l.garage_mobile, text), '_blank', 'noopener');
+      return toast(urlG ? 'Cashfree link made. WhatsApp is open with the message ready. When the garage pays, it is recorded here automatically.' : 'Could not make the Cashfree link (' + why + '). WhatsApp is open with a message asking the garage to pay and reply with the reference.');
     }
     if (!m || !m.phone) return toast('Assign a mechanic with a phone number first');
     const amt = Math.round(Number(btn.dataset.amt || 0) * 100) / 100; let url = '';
