@@ -65,7 +65,7 @@ const formBody = (g = {}) => {
 const readForm = (f) => ({ ...Object.fromEntries(['name', 'owner_name', 'mobile', 'address', 'landmark', 'pincode', 'lat', 'lng', 'open_days', 'open_time', 'close_time', 'bays', 'notes'].map((k) => [k, f.querySelector(`[name=${k}]`).value])),
   categories: [...f.querySelectorAll('[name=categories]:checked')].map((x) => x.value) });
 
-export function createGaragesView({ rpc, dialog, toast, openBooking, extra, refresh, openLedger, standardRate, mechanics, openMechanic, newMechanic }) {
+export function createGaragesView({ rpc, dialog, toast, openBooking, extra, refresh, openLedger, standardRate, mechanics, openMechanic, newMechanic, invoke }) {
   let root = null, rowsCache = [], goneCache = [], kind = 'all', query = '';
   const terms = createAgreementTerms({ rpc, dialog, toast });
   const msg = (e) => String((e && e.message) || e || 'Something went wrong. Try again.');
@@ -109,9 +109,26 @@ export function createGaragesView({ rpc, dialog, toast, openBooking, extra, refr
         d.close();
       } });
   }
+  // Deleting a garage needs a code emailed to the admin who is deleting it. The database checks the code, so it cannot be skipped.
+  async function fnError(error, data) { return (data && data.error) || (error && error.context && error.context.json ? ((await error.context.json().catch(() => null)) || {}).error : '') || (error && error.message) || 'Try again.'; }
+  async function sendCode(id) {
+    if (!invoke) throw new Error('Codes are not available here.');
+    const r = await invoke('admin-otp', { purpose: 'garage_delete', target: id });
+    if (r.error || !r.data || r.data.error) throw new Error(await fnError(r.error, r.data));
+    return r.data;
+  }
+  function codeStep(id, name, to) {
+    dialog({ title: 'Enter the code to delete ' + name, intro: `We emailed a 6-digit code to ${to}. Only you receive it. It works once and lasts 10 minutes.`,
+      body: `<label class="flow-label" for="gd-code">Code</label><input id="gd-code" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 digits"><p class="flow-muted"><button type="button" class="btn btn-ghost" data-resend>Send a new code</button> <span id="gd-note" role="status"></span></p>`, submit: 'Delete garage',
+      onOpen: (f) => { f.querySelector('[data-resend]').addEventListener('click', async (ev) => { const note = f.querySelector('#gd-note'); ev.target.disabled = true; try { const r = await sendCode(id); note.textContent = 'A new code was sent to ' + r.sent_to + '.'; } catch (e) { note.textContent = msg(e); } setTimeout(() => { ev.target.disabled = false; }, 60000); }); },
+      onSubmit: async (f, d) => {
+        const code = String(f.code.value).replace(/\s/g, ''); if (!/^\d{6}$/.test(code)) throw new Error('Enter the 6-digit code from the email.');
+        await rpc('admin_garage_delete', { p_id: id, p_otp: code }); d.close(); toast('Garage deleted.'); load();
+      } });
+  }
   function del(id, name) {
-    dialog({ title: 'Delete ' + name + '?', intro: 'The garage disappears from every list and its app access is switched off. Its past jobs and records are kept, and you can bring it back. A garage with an open job cannot be deleted.', submit: 'Delete garage',
-      onSubmit: async (f, d) => { await rpc('admin_garage_delete', { p_id: id }); d.close(); toast('Garage deleted.'); load(); } });
+    dialog({ title: 'Delete ' + name + '?', intro: 'The garage disappears from every list and its app access is switched off. Its past jobs and records are kept, and you can bring it back. A garage with a booking still in progress cannot be deleted. To confirm, we email a code to your address.', submit: 'Email me the code',
+      onSubmit: async (f, d) => { const r = await sendCode(id); d.close(); codeStep(id, name, r.sent_to); } });
   }
   // Every booking ID in a garage's history opens the full booking sheet (by the booking ID shown here, or the lead id when the database sends it).
   const jobRows = (rows) => (rows && rows.length ? `<ul class="flow-list">${rows.map((j) => `<li>${j.ref && openBooking ? `<button type="button" class="btn btn-ghost btn-sm" data-booking="${esc(j.ref)}" data-lead="${esc(j.lead_id || '')}" aria-label="Open booking ${esc(j.ref)}">${esc(j.ref)}</button>` : esc(j.ref || 'Booking')} · ${esc(j.date || '')} · ${esc(String(j.status || '').replace(/_/g, ' '))}${j.area ? ' · ' + esc(j.area) : ''}</li>`).join('')}</ul>` : '<p class="flow-muted">None.</p>');
