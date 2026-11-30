@@ -65,7 +65,7 @@ const RANK = { overdue: 0, today: 1, later: 2, nodate: 3 };
 
 /** Follow-up queue: open leads, overdue first, then due today, then later, then no date. Inside a bucket: higher value first, then older lead first. */
 export function followUpQueue(leads, now = Date.now()) {
-  return rows(leads).filter((l) => OPEN_STATUSES.includes(l.status))
+  return rows(leads).filter((l) => OPEN_STATUSES.includes(l.status) && !l.booking_id)   // a confirmed booking (it has a booking ID) is not a follow-up
     .map((l) => ({ ...l, bucket: followUpBucket(l, now), value: num(l.est_total) }))
     .sort((a, b) => RANK[a.bucket] - RANK[b.bucket] || b.value - a.value || (ms(a.created_at) || 0) - (ms(b.created_at) || 0));
 }

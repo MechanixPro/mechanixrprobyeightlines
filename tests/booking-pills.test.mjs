@@ -39,3 +39,14 @@ test('Enquiries fills its list, and Follow-ups reach every team member and the p
   assert.match(f, /p_view: 'unassigned'/); assert.match(f, /Everyone on the team sees follow-ups/);
   assert.match(fs.readFileSync(new URL('../crm/crm.js', import.meta.url), 'utf8'), /ids = \['mine', 'followups', 'callnow'/);
 });
+
+test('a paid and confirmed booking is not a follow-up: not in the queue, the lists or the automatic reminders', async () => {
+  const fs = await import('node:fs');
+  const { followUpQueue } = await import('../crm/speed.js');
+  const rows = [{ id: 'a', status: 'contacted', booking_id: null, crm_next_action_at: '2020-01-01T00:00:00Z' }, { id: 'b', status: 'payment_sent', booking_id: 'MP-26-27-0001', crm_next_action_at: '2020-01-01T00:00:00Z' }];
+  assert.deepEqual(followUpQueue(rows).map((r) => r.id), ['a']);
+  const m = fs.readFileSync(new URL('../supabase/migrations/20270158000000_booked_not_follow_up.sql', import.meta.url), 'utf8');
+  assert.ok((m.match(/l\.booking_id is null/g) || []).length >= 5);   // crm_queue (3) and crm_leads_list (2)
+  assert.match(m, /new\.crm_next_action_at := null; new\.next_followup_at := null/);
+  assert.match(fs.readFileSync(new URL('../supabase/functions/follow-up/index.ts', import.meta.url), 'utf8'), /\.is\('booking_id', null\)/);
+});
