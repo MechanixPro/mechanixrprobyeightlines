@@ -4,8 +4,13 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 export const PILLS = [['paid', 'Booked'], ['completed', 'Done'], ['open', 'Open'], ['new', 'New'], ['contacted', 'Contacted'], ['quoted', 'Quote sent'], ['payment_sent', 'Advance link sent'], ['cancelled', 'Cancelled'], ['lost', 'Lost'], ['overdue', 'Customer overdue'], ['junk', 'Junk'], ['all', 'All']];
 
 /** counts: { value: number }. A pill whose count is 0 still shows, so the row does not jump around, except the two rare ones. */
-export function pillsHtml(counts = {}, active = 'paid') {
-  const shown = PILLS.filter(([v]) => !['overdue', 'junk'].includes(v) || (counts[v] || 0) > 0 || v === active);
+/** Which pills each page shows: Enquiries = leads not yet booked; Bookings = confirmed ones. 'all' is on both so a search can find anything. */
+export const PILLS_FOR = { enquiries: ['open', 'new', 'contacted', 'quoted', 'payment_sent', 'lost', 'junk', 'all'], leads: ['paid', 'completed', 'cancelled', 'overdue', 'all'] };
+export const defaultPill = (tab) => (tab === 'enquiries' ? 'open' : 'paid');
+/** The pill to use when a page opens: keep the current one if this page has it, else the page's own default. */
+export const pillFor = (tab, current) => ((PILLS_FOR[tab] || []).includes(current) ? current : defaultPill(tab));
+export function pillsHtml(counts = {}, active = 'paid', only = null) {
+  const shown = PILLS.filter(([v]) => (!only || only.includes(v)) && (!['overdue', 'junk'].includes(v) || (counts[v] || 0) > 0 || v === active));
   return `<div class="pills" role="group" aria-label="Filter by status">${shown.map(([v, label]) => `<button type="button" class="pill-f${v === active ? ' is-on' : ''}" data-pill="${esc(v)}" aria-pressed="${v === active}">${esc(label)} <span class="pill-n">${Number(counts[v]) || 0}</span></button>`).join('')}</div>`;
 }
 

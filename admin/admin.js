@@ -23,7 +23,7 @@ import { effectiveRate, jobSplit, cleanCommission, payoutShareText, statementSha
 import { customerSummaries, customerLeads, normPhone, bookingRows, summarize } from './customer-bookings.js';
 import { adsConversions } from './ads-export.js';
 import { bookingStep, nextAction as stepAction, stepGuard, lostReasonCheck, LOST_REASONS, conversionReport, paidBadge, flowPaid, balanceOpen } from './booking-steps.js';
-import { PILLS, pillsHtml, maskPhone } from './booking-pills.js';
+import { PILLS, pillsHtml, maskPhone, PILLS_FOR, defaultPill, pillFor } from './booking-pills.js';
 import { progressSteps, progressHtml, moneyTriple, moneyHtml, codeCardHtml, partnerCardHtml } from './booking-head.js';
 import { createFlow } from './flow-core.js';
 import { statusOptions, stateFromLead, PLAIN_STATES } from './manage-rules.js';
@@ -144,7 +144,7 @@ async function boot() {
   S.me = me;
   $('#login').hidden = true; $('#view').hidden = false; $('#tabs').hidden = false; $('#whoBox').hidden = false; $('#gsearch').hidden = false; $('#bottombar').hidden = false; document.body.classList.add('authed');
   $('#who').textContent = (me.name || 'Admin') + ' · ' + (me.role === 'owner' ? 'Owner' : 'Admin'); $('#avatar').textContent = initials(me.name || 'Admin');
-  shell ||= initShell({ jumps: [['today', 'Today', () => goGroup('today')], ['bookings', 'Bookings', () => goGroup('bookings')], ['money', 'Money', () => goGroup('money')], ['team', 'Team', () => goGroup('team')]] });
+  shell ||= initShell({ jumps: [['today', 'Today', () => goGroup('today')], ['enquiries', 'Enquiries', () => goGroup('enquiries')], ['bookings', 'Bookings', () => goGroup('bookings')], ['money', 'Money', () => goGroup('money')]] });
   await bootData();
   if (!S.channel) S.channel = sb.channel('mxp-admin')
     // Performance (2026-11-09): every change to any lead used to reload all leads in every open Admin tab, which with the WhatsApp chat stamps kept the database near 100% CPU.
@@ -308,7 +308,7 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-ci
 let shell = null;
 const goGroup = (g) => { S.tab = S.lastTab[g] || firstTab(g); syncNav(); render(); };
 // Global search in the top bar: opens Bookings filtered by what was typed.
-$('#gsearch').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#gq').value.trim(); if (!q) return; S.q = q; S.tab = 'leads'; syncNav(); render(); });
+$('#gsearch').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#gq').value.trim(); if (!q) return; S.q = q; S.status = 'all'; S.tab = 'leads'; syncNav(); render(); });
 /* Partners who have sent their documents and wait for a decision, as a badge on Team and areas (owner and admin only; refreshed every 2 minutes). */
 function kycBadgeLoad() {
   if (!['owner', 'admin'].includes(S.me?.role) || Date.now() - (S.kycAt || 0) < 120000) return;
@@ -337,7 +337,7 @@ function render() { try { renderPage(); } catch (e) { console.error('render', S.
 const failBanner = () => ((S.failed || []).length ? `<div class="alert" role="alert"><b>Some data could not be loaded:</b> ${esc(S.failed.join(', '))}. What you see may be incomplete. <button class="btn btn-ghost btn-sm" type="button" data-retry="boot">Retry</button></div>` : '');
 const tabTitle = (t) => (GROUPS.flatMap((g) => g.tabs).find((x) => x[0] === t) || [t, t])[1];
 const openRefundSheet = (leadId) => { S.tab = 'sales'; S.finJob = leadId; S.finKind = 'refund'; render(); window.scrollTo({ top: 0 }); };
-function renderPage() { syncNav(); const v = $('#view'); v.innerHTML = failBanner() + (isCrewTab(S.tab) ? () => crewView(tabTitle(S.tab)) : { dash, watch: watchView, whatsapp, dispatch, board, leads, customers, mechanics, garages, garageapp, kyc, coupons, issues, pins, waitlist, offers, conversion, reports, invoices, sales, mechledger, custbook, prices, homeimgs, settings, activity }[S.tab])(); if (isCrewTab(S.tab)) mountCrew(S.tab, $('#crewRoot'), { sb, me: S.me, openRefund: openRefundSheet, refundNow: (id, label, amt) => flow.refundDialog({ lead_id: id, label, outstanding: amt }), openLead: (id) => { S.tab = 'leads'; render(); openLead(id); } }); if (S.tab === 'whatsapp') waDesk.mount($('#waRoot')); else waDesk.unmount(); if (S.tab === 'conversion') funnelDesk.mount($('#fnRoot')); if (S.tab === "sales") { speedPanel.mount($("#spRoot")); targetsPanel.mount($("#tgRoot")); importPanel.mount($("#ipRoot")); } if (S.tab === 'dispatch') loadDispatch(); if (S.tab === "watch") loadWatch(); if (S.tab === 'issues') loadCustIssues(); if (S.tab === 'garageapp') garageDesk.mount($('#gdRoot')); if (S.tab === 'kyc') kycView.mount($('#kycRoot')); if (S.tab === 'garages') garagesView.mount($('#gvRoot')); if (S.tab === 'leads') renderList(); if (S.tab === 'customers' || S.tab === 'custbook') renderCustomers(); if (S.tab === 'customers') bindDupes(); if (S.tab === 'activity') loadActivity(); }
+function renderPage() { if (S.tab === 'enquiries' || S.tab === 'leads') S.status = pillFor(S.tab, S.status); syncNav(); const v = $('#view'); v.innerHTML = failBanner() + (isCrewTab(S.tab) ? () => crewView(tabTitle(S.tab)) : { dash, watch: watchView, whatsapp, dispatch, board, enquiries: leads, leads, customers, mechanics, garages, garageapp, kyc, coupons, issues, pins, waitlist, offers, conversion, reports, invoices, sales, mechledger, custbook, prices, homeimgs, settings, activity }[S.tab])(); if (isCrewTab(S.tab)) mountCrew(S.tab, $('#crewRoot'), { sb, me: S.me, openRefund: openRefundSheet, refundNow: (id, label, amt) => flow.refundDialog({ lead_id: id, label, outstanding: amt }), openLead: (id) => { S.tab = 'leads'; render(); openLead(id); } }); if (S.tab === 'whatsapp') waDesk.mount($('#waRoot')); else waDesk.unmount(); if (S.tab === 'conversion') funnelDesk.mount($('#fnRoot')); if (S.tab === "sales") { speedPanel.mount($("#spRoot")); targetsPanel.mount($("#tgRoot")); importPanel.mount($("#ipRoot")); } if (S.tab === 'dispatch') loadDispatch(); if (S.tab === "watch") loadWatch(); if (S.tab === 'issues') loadCustIssues(); if (S.tab === 'garageapp') garageDesk.mount($('#gdRoot')); if (S.tab === 'kyc') kycView.mount($('#kycRoot')); if (S.tab === 'garages') garagesView.mount($('#gvRoot')); if (S.tab === 'leads') renderList(); if (S.tab === 'customers' || S.tab === 'custbook') renderCustomers(); if (S.tab === 'customers') bindDupes(); if (S.tab === 'activity') loadActivity(); }
 
 function dash() {
   const L = S.leads, dayAgo = Date.now() - 864e5, weekAgo = Date.now() - 7 * 864e5;
@@ -393,11 +393,11 @@ function sourcesCard(week, rl = 'Last 7 days') {
 
 const addDays = (iso, n) => new Date(new Date(iso + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
 const dateRange = () => { const f = S.fFrom || '', t = S.fTo || ''; return f || t ? { from: f || '0000-01-01', to: t || (f ? f : '9999-12-31') } : null; };   // one date chosen = that day only
-const filtersOn = () => !!(S.fFrom || S.fTo || S.vehicle || S.assign !== 'all' || S.status !== 'paid' || S.q);
+const filtersOn = () => !!(S.fFrom || S.fTo || S.vehicle || S.assign !== 'all' || S.status !== defaultPill(S.tab) || S.q);
 const isAssigned = (l) => !!(l.mechanic_id || l.garage_id);   // from the real assignment data, not the booking status
 function leads() {
   const tdy = todayIST(), tmr = addDays(tdy, 1), single = (d) => S.fFrom === d && S.fTo === d;
-  return `${newUi() ? pillsHtml(Object.fromEntries(PILLS.map(([v]) => [v, v === 'junk' ? (S.junkLeads || []).length : filtered(v).length])), S.status) : ''}<div class="toolbar" id="fbar" role="group" aria-label="Booking filters"><input id="q" type="search" placeholder="Search name, phone or booking ID" value="${esc(S.q)}" aria-label="Search bookings">
+  return `${newUi() ? pillsHtml(Object.fromEntries(PILLS.map(([v]) => [v, v === 'junk' ? (S.junkLeads || []).length : filtered(v).length])), S.status, PILLS_FOR[S.tab] || null) : ''}<div class="toolbar" id="fbar" role="group" aria-label="Booking filters"><input id="q" type="search" placeholder="Search name, phone or booking ID" value="${esc(S.q)}" aria-label="Search bookings">
   <div class="fdates" style="flex:1 1 100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm ${single(tdy) ? 'btn-primary' : 'btn-ghost'}" type="button" data-act="dateToday" aria-pressed="${single(tdy)}">Today</button><button class="btn btn-sm ${single(tmr) ? 'btn-primary' : 'btn-ghost'}" type="button" data-act="dateTomorrow" aria-pressed="${single(tmr)}">Tomorrow</button><input id="fd1" type="date" value="${esc(S.fFrom)}" aria-label="Service date, from" style="flex:1 1 130px"><span class="tiny muted">to</span><input id="fd2" type="date" value="${esc(S.fTo)}" aria-label="Service date, to (leave empty for one day)" style="flex:1 1 130px">${S.fFrom || S.fTo ? '<button class="btn btn-ghost btn-sm" type="button" data-act="dateClear">Clear dates</button>' : ''}</div>
   <select id="fv" aria-label="Filter by vehicle"><option value="">All vehicles</option>${['bike', 'car', 'parts'].map((v) => `<option value="${v}"${S.vehicle === v ? ' selected' : ''}>${VEHICLE_LABEL[v]}</option>`).join('')}</select>
   <select id="fa" aria-label="Filter by garage assignment">${[['all', 'All'], ['assigned', 'Assigned'], ['tba', 'To be assigned']].map(([v, t]) => `<option value="${v}"${S.assign === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
@@ -1804,7 +1804,7 @@ const ACT = {
   dateToday() { const d = todayIST(); const on = S.fFrom === d && S.fTo === d; S.fFrom = S.fTo = on ? '' : d; render(); },
   dateTomorrow() { const d = addDays(todayIST(), 1); const on = S.fFrom === d && S.fTo === d; S.fFrom = S.fTo = on ? '' : d; render(); },
   dateClear() { S.fFrom = S.fTo = ''; render(); },
-  filtersReset() { S.fFrom = S.fTo = ''; S.vehicle = ''; S.assign = 'all'; S.status = 'paid'; S.q = ''; render(); },
+  filtersReset() { S.fFrom = S.fTo = ''; S.vehicle = ''; S.assign = 'all'; S.status = defaultPill(S.tab); S.q = ''; render(); },
   newBookingForCustomer() { const c = S.customers.find((x) => x.id === S.openCust); if (c) openNewBooking(c); },
   async saveNewBooking() {
     const v = (id) => ($('#' + id)?.value ?? '');

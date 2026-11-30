@@ -11,7 +11,8 @@ test('every Crew screen missing from Admin now has exactly one Admin tab', () =>
   assert.equal(isCrewTab('dash'), false);
 });
 test('tabs are grouped where people look for them', () => {
-  for (const t of ['callnow', 'cancellations', 'followups', 'playbooks', 'webleads']) assert.equal(groupOf(t), 'bookings');
+  for (const t of ['callnow', 'followups', 'playbooks', 'webleads']) assert.equal(groupOf(t), 'enquiries');
+  assert.equal(groupOf('cancellations'), 'bookings');
   for (const t of ['rsa', 'tickets', 'visits']) assert.equal(groupOf(t), 'team');
   for (const t of ['knowledge', 'team']) assert.equal(groupOf(t), 'more');
 });

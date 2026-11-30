@@ -4,13 +4,14 @@ import { readFileSync } from 'node:fs';
 import { GROUPS, ALL_TABS, groupOf, tabsOf, firstTab, navBadges } from '../admin/nav.js';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('five sections hold every page exactly once, with the daily work first', () => {
-  assert.deepEqual(GROUPS.map((g) => g.id), ['today', 'bookings', 'money', 'team', 'more']);
-  assert.deepEqual([...ALL_TABS].sort(), ['activity', 'board', 'callnow', 'cancellations', 'conversion', 'coupons', 'custbook', 'customers', 'dash', 'dispatch', 'followups', 'garageapp', 'garages', 'homeimgs', 'invoices', 'issues', 'knowledge', 'kyc', 'leads', 'mechanics', 'mechledger', 'offers', 'pins', 'playbooks', 'prices', 'reports', 'rsa', 'sales', 'settings', 'team', 'tickets', 'visits', 'waitlist', 'watch', 'webleads', 'whatsapp']);
+test('six sections hold every page exactly once, with the daily work first', () => {
+  assert.deepEqual(GROUPS.map((g) => g.id), ['today', 'enquiries', 'bookings', 'money', 'team', 'more']);
+  assert.deepEqual([...ALL_TABS].sort(), ['activity', 'board', 'callnow', 'cancellations', 'conversion', 'coupons', 'custbook', 'customers', 'dash', 'dispatch', 'enquiries', 'followups', 'garageapp', 'garages', 'homeimgs', 'invoices', 'issues', 'knowledge', 'kyc', 'leads', 'mechanics', 'mechledger', 'offers', 'pins', 'playbooks', 'prices', 'reports', 'rsa', 'sales', 'settings', 'team', 'tickets', 'visits', 'waitlist', 'watch', 'webleads', 'whatsapp']);
   assert.equal(new Set(ALL_TABS).size, ALL_TABS.length);
 });
 test('the pages sit where the client expects them', () => {
-  assert.deepEqual(tabsOf('bookings').map((t) => t[0]), ['board', 'dispatch', 'leads', 'customers', 'custbook', 'issues', 'cancellations', 'whatsapp', 'callnow', 'followups', 'playbooks', 'webleads']);
+  assert.deepEqual(tabsOf('enquiries').map((t) => t[0]), ['enquiries', 'webleads', 'whatsapp', 'callnow', 'followups', 'playbooks']);   // changed on purpose 2026-11-30: leads are not bookings
+  assert.deepEqual(tabsOf('bookings').map((t) => t[0]), ['board', 'dispatch', 'leads', 'customers', 'custbook', 'issues', 'cancellations']);
   assert.deepEqual(tabsOf('money').map((t) => t[0]), ['sales', 'mechledger', 'invoices', 'conversion', 'reports', 'coupons', 'prices']);
   assert.deepEqual(tabsOf('team').map((t) => t[0]), ['mechanics', 'garages', 'garageapp', 'kyc', 'pins', 'rsa', 'tickets', 'visits']); // changed on purpose 2026-11-10: Admin Garages tab (add, edit, delete)
   assert.equal(groupOf('invoices'), 'money'); assert.equal(groupOf('dash'), 'today'); assert.equal(groupOf('settings'), 'more'); assert.equal(groupOf('nonsense'), 'today');
@@ -19,8 +20,8 @@ test('the pages sit where the client expects them', () => {
 test('badges show what needs the client: new bookings and open issues, and payments being waited on', () => {
   const leads = [{ status: 'new' }, { status: 'new' }, { status: 'payment_sent' }, { status: 'paid' }];
   const b = navBadges({ leads, issues: [{ status: 'open' }, { status: 'resolved' }] });
-  assert.equal(b.bookings, 3); assert.equal(b.money, 1); assert.equal(b.today, 0); assert.equal(b.more, 0);
-  assert.deepEqual(navBadges({ leads: [], issues: [] }), { today: 0, bookings: 0, money: 0, team: 0, more: 0 });
+  assert.equal(b.enquiries, 2); assert.equal(b.bookings, 1); assert.equal(b.money, 1); assert.equal(b.today, 0); assert.equal(b.more, 0);
+  assert.deepEqual(navBadges({ leads: [], issues: [] }), { today: 0, enquiries: 0, bookings: 0, money: 0, team: 0, more: 0 });
 });
 test('the page markup matches: a bar of sections, and a row of pages for each section, with every page reachable', () => {
   const h = read('admin/index.html');
@@ -63,4 +64,13 @@ test('everything goes to a garage: convert, history, garage-only pick, and a dat
   assert.equal(read('crm/flow-core.js'), read('admin/flow-core.js'));
   const a = read('admin/admin.js'); assert.match(a, /convertMechanic/); assert.match(a, /admin_mechanic_convert/); assert.doesNotMatch(a, /data-act="newMechanic"/);
   assert.match(read('admin/garages-view.js'), /data-hist/); assert.match(read('admin/garages-view.js'), /admin_garage_history/);
+});
+
+test('Enquiries and Bookings show different pills, and a page falls back to its own default', async () => {
+  const { PILLS_FOR, pillFor, defaultPill } = await import('../admin/booking-pills.js');
+  assert.ok(!PILLS_FOR.leads.includes('new') && !PILLS_FOR.leads.includes('contacted'));   // Bookings holds no leads
+  assert.ok(!PILLS_FOR.enquiries.includes('paid') && !PILLS_FOR.enquiries.includes('completed'));
+  assert.ok(PILLS_FOR.leads.includes('all') && PILLS_FOR.enquiries.includes('all'));        // a search can find anything
+  assert.equal(pillFor('leads', 'new'), 'paid'); assert.equal(pillFor('enquiries', 'paid'), 'open');
+  assert.equal(pillFor('leads', 'all'), 'all'); assert.equal(defaultPill('enquiries'), 'open');
 });
