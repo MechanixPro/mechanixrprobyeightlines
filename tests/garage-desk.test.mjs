@@ -252,7 +252,7 @@ test('without Manage garages the screen makes no calls, shows a plain message, a
 });
 test('Crew hides the tab without Manage garages (not even for a login that can only assign leads), and the Admin shows it to the owner only', () => {
   const crm = read('crm/crm.js');
-  assert.match(crm, /\{ id: 'garageapp', title: 'Garage app', page: 'garages', need: 'manage_garages', mod: garageapp \}/);
+  assert.match(crm, /\{ id: 'garageapp', title: 'Garage app', page: 'garageapp', need: 'manage_garages', mod: garageapp \}/);
   assert.match(crm, /\(!s\.need \|\| can\(s\.need\)\)/, 'a strict check: can(assign_leads) does not open it');
   assert.match(crm, /createGarageDesk\(\{ rpc, toast, can, canSettle: \(\) => false/, 'Crew never enters settlement amounts');
   const adm = read('admin/admin.js');

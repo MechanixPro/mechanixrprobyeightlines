@@ -1,11 +1,12 @@
 import { rpc, esc, head, empty, tag, modal, field, toast, supabase, confirmBox, clean } from '../ui.js';
 
 const PAGE_LABEL = { dashboard: 'Dashboard', inbox: 'Inbox', leads: 'Leads', rsa: 'RSA Cases', tickets: 'Tickets', garage_visits: 'Garage Visits', garages: 'Garages', mechanics: 'Mechanics', knowledge: 'Knowledge', team: 'Team' };
+const SCREEN_LABEL = { callnow: 'Call now', followups: 'Follow-ups', playbooks: 'Playbooks', dispatch: 'Dispatch', watch: 'Service Watch', issues: 'Issues', cancellations: 'Cancellations', dupes: 'Duplicates', webleads: 'Web leads', garageapp: 'Garage app' };
 const ACTION_LABEL = { view_all_leads: 'See all leads', assign_leads: 'Assign leads', take_leads: 'Take unassigned leads', add_leads: 'Add leads', edit_leads: 'Edit and log leads', delete_leads: 'Delete leads', create_bookings: 'Create bookings', edit_targets: 'Edit targets', manage_users: 'Manage Care Buddies',
   view_attribution: 'See lead sources', view_team_performance: 'See team performance', send_payment_link: 'Send payment links', create_coupons: 'Create coupons', edit_price_list: 'Edit price list', view_reports: 'View reports', export: 'Export data', close_chats: 'Close chats',
-  create_tickets: 'Create tickets', resolve_tickets: 'Resolve tickets', view_legal_tickets: 'See legal tickets', manage_rsa: 'Manage RSA cases', schedule_visits: 'Schedule visits', manage_garages: 'Manage garages', view_garage_bank: 'See garage payout details', manage_mechanics: 'Manage mechanics', manage_technicians: 'Run technicians (assign to any booking, board, PIN search)', edit_knowledge: 'Edit knowledge', review_knowledge: 'Publish knowledge' };
+  create_tickets: 'Create tickets', resolve_tickets: 'Resolve tickets', view_legal_tickets: 'See legal tickets', manage_rsa: 'Manage RSA cases', schedule_visits: 'Schedule visits', manage_garages: 'Manage garages', view_garage_bank: 'See garage payout details', manage_mechanics: 'Manage mechanics', manage_technicians: 'Run technicians (assign to any booking, board, PIN search)', collect_garage_dues: 'Send garage payment links (collect what a garage owes)', edit_knowledge: 'Edit knowledge', review_knowledge: 'Publish knowledge' };
 const GROUPS = [['Leads and bookings', ['view_all_leads', 'take_leads', 'add_leads', 'edit_leads', 'assign_leads', 'delete_leads', 'create_bookings', 'close_chats', 'send_payment_link']],
-  ['Support and roadside', ['create_tickets', 'resolve_tickets', 'view_legal_tickets', 'manage_rsa']], ['Garages and mechanics', ['schedule_visits', 'manage_garages', 'view_garage_bank', 'manage_mechanics', 'manage_technicians']],
+  ['Support and roadside', ['create_tickets', 'resolve_tickets', 'view_legal_tickets', 'manage_rsa']], ['Garages and mechanics', ['schedule_visits', 'manage_garages', 'view_garage_bank', 'manage_mechanics', 'manage_technicians', 'collect_garage_dues']],
   ['Knowledge', ['edit_knowledge', 'review_knowledge']], ['Management', ['edit_targets', 'manage_users', 'view_attribution', 'view_team_performance', 'view_reports', 'export', 'create_coupons', 'edit_price_list']]];
 
 export async function render(root, ctx) {
@@ -65,11 +66,12 @@ export async function render(root, ctx) {
 function perms(u, ctx) {
   const p = u.permissions || { pages: {}, actions: {} };
   const body = `<fieldset class="checks"><legend class="label">Pages this person can open</legend><div class="check-grid">${Object.keys(PAGE_LABEL).map((k) => `<label class="check"><input type="checkbox" name="page" value="${k}"${p.pages[k] ? ' checked' : ''}><span>${PAGE_LABEL[k]}</span></label>`).join('')}</div></fieldset>
+    <fieldset class="checks"><legend class="label">Desk screens (the same screens Admin uses)</legend><div class="check-grid">${Object.keys(SCREEN_LABEL).map((k) => `<label class="check"><input type="checkbox" name="page" value="${k}"${p.pages[k] ? ' checked' : ''}><span>${SCREEN_LABEL[k]}</span></label>`).join('')}</div></fieldset>
     ${GROUPS.map(([t, keys]) => `<fieldset class="checks"><legend class="label">${t}</legend><div class="check-grid">${keys.map((k) => `<label class="check"><input type="checkbox" name="action" value="${k}"${p.actions[k] ? ' checked' : ''}><span>${ACTION_LABEL[k]}</span></label>`).join('')}</div></fieldset>`).join('')}
     ${field('Designation', 'designation', { type: 'select', blank: 'Keep as is', value: u.designation || '', options: [['sales', 'Sales'], ['support', 'Support'], ['tech_lead', 'Technician lead']] })}`;
-  const m = modal({ title: `Permissions for ${u.name}`, wide: true, intro: u.role === 'supervisor' ? 'Supervisors keep every permission by default.' : 'Tick what this person may open and do. The database enforces every box, not just the screen.', body,
+  const m = modal({ title: `Permissions for ${u.name}`, wide: true, intro: u.role === 'supervisor' ? 'Supervisors keep every permission by default.' : 'Tick what this person may open and do. The database enforces the page and action boxes. A desk screen box shows or hides that screen in the desk.', body,
     submit: 'Save permissions', onSubmit: async (f, d, close) => {
-      const pages = Object.fromEntries(Object.keys(PAGE_LABEL).map((k) => [k, (d.page || []).includes(k)]));
+      const pages = Object.fromEntries(Object.keys({ ...PAGE_LABEL, ...SCREEN_LABEL }).map((k) => [k, (d.page || []).includes(k)]));
       const actions = Object.fromEntries(Object.keys(ACTION_LABEL).map((k) => [k, (d.action || []).includes(k)]));
       await rpc('crm_set_permissions', { p_user: u.user_id, p_perms: { pages, actions }, p_designation: d.designation || null });
       close(); toast('Permissions saved. They apply the next time that person opens the desk.'); ctx.reload(); } });
