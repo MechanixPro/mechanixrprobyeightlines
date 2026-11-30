@@ -10,12 +10,12 @@ test('only the owner can delete bookings, and the change is safe to repeat', () 
 });
 test('admin can delete one booking from its sheet, with a confirmation and an activity record', () => {
   const a = read('../admin/admin.js');
-  assert.match(a, /data-act="deleteLead"/); assert.match(a, /from\('leads'\)\.delete\(\)/); assert.match(a, /booking_deleted/);
-  assert.match(a, /isOwner\(\)[^;]*deleteLead|deleteLead[^;]*isOwner\(\)/);
+  assert.match(a, /data-act="deleteLead"/); assert.match(a, /rpc\('admin_remove_bookings'/); assert.match(a, /booking_deleted/);   // changed on purpose 2026-12-01: any admin deletes, through the database function that never fails on a reserved invoice number
+  assert.match(a, /canDelete\(\)[^;]*deleteLead|deleteLead[^;]*canDelete\(\)/);
 });
 test('admin can select several bookings and delete them together', () => {
   const a = read('../admin/admin.js');
   for (const act of ['selectMode', 'selectAll', 'deleteSelected', 'selectDone']) assert.ok(a.includes(act), act);
-  assert.match(a, /\.in\('id'/);
+  assert.match(a, /p_ids: ids/);
   assert.match(a, /confirm\(`Delete \$\{/);
 });

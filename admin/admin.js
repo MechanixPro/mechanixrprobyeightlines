@@ -86,6 +86,7 @@ const fee = (id, d) => S.services.find((x) => x.id === id)?.price ?? d;
 // New customers pay the small slot fee; a phone with an earlier completed job pays the checkup and quote fee.
 const slotFeeFor = (l) => (S.leads.some((x) => x.phone === l.phone && x.id !== l.id && x.status === 'completed') ? fee('advance', 349) : fee('newfee', 99));
 const isOwner = () => S.me?.role === 'owner';
+const canDelete = () => ['owner', 'admin'].includes(S.me?.role);   // any admin can delete a booking
 
 /* ---------- auth ---------- */
 $('#loginForm').addEventListener('submit', async (e) => {
@@ -367,13 +368,14 @@ function dash() {
     <button type="button" class="kpi kpi-btn" data-kpi="bookedToday" aria-label="Bookings made today, open the list"><b>${S.leads.filter((l) => isBookedLead(l) && madeToday(l)).length}</b><span>Bookings made today</span></button>
     <button type="button" class="kpi kpi-btn" data-kpi="enqToday" aria-label="Enquiries today, open the list"><b>${S.leads.filter(enquiredToday).length}</b><span>Enquiries today</span></button>
     <div class="kpi"><b>${openIssueCount(S.issues)}</b><span>Open issues</span></div>
-    <div class="kpi"><b>${week.length}</b><span>Bookings: ${rl}</span></div>
+    <div class="kpi"><b>${week.filter(isBookedLead).length}</b><span>Confirmed bookings: ${rl}</span></div>
+    <div class="kpi"><b>${week.filter((l) => !isBookedLead(l)).length}</b><span>Enquiries not booked: ${rl}</span></div>
     <div class="kpi"><b>${conv}%</b><span>Paid conversion (${rl})</span></div>
     <div class="kpi"><b>${rupee(paidWeek.reduce((s, l) => s + (l.paid_amount || 0), 0))}</b><span>Collected online (${rl})</span></div>
     <div class="kpi"><b>${L.filter((l) => l.status === 'payment_sent').length}</b><span>Waiting for payment</span></div>
   </div>
   ${waiting.length ? `<div class="card" style="margin-bottom:16px;border:1.5px solid var(--ember)"><h3>Needs a reply (${waiting.length})</h3>${waiting.slice(0, 6).map((l) => `<button class="row" data-lead="${l.id}"><span class="ref">${esc(bid(l))}</span><span>${esc(l.name)}<br><span class="meta">${esc(svcName(l.service_id))} · ${esc(l.area || '')}</span></span><span class="meta">${when(l.created_at)}</span></button>`).join('')}</div>` : ''}
-  <div class="split2"><div class="card"><h3>Pipeline (${rl})</h3>${bars(funnel)}</div><div class="card"><h3>Where bookings come from</h3>${bars(by('utm'))}<h3 style="margin-top:14px">Top areas</h3>${bars(by('area'))}</div></div>
+  <div class="split2"><div class="card"><h3>Pipeline (${rl})</h3>${bars(funnel)}</div><div class="card"><h3>Where enquiries come from</h3>${bars(by('utm'))}<h3 style="margin-top:14px">Top areas</h3>${bars(by('area'))}</div></div>
   ${sourcesCard(week, rl)}
   ${conversionCard(week, rl)}`;
 }
@@ -409,7 +411,7 @@ function leads() {
   ${newUi() ? '' : `<select id="fs" aria-label="Filter by status"><option value="open"${S.status === 'open' ? ' selected' : ''}>Open (needs action)</option><option value="all"${S.status === 'all' ? ' selected' : ''}>All</option><option value="cancelled"${S.status === 'cancelled' ? ' selected' : ''}>Cancelled (red)</option><option value="overdue"${S.status === 'overdue' ? ' selected' : ''}>Customer overdue</option><option value="junk"${S.status === 'junk' ? ' selected' : ''}>Junk (${(S.junkLeads || []).length})</option>${STATUSES.filter((s) => s !== 'scheduled').map((s) => `<option value="${s}"${S.status === s ? ' selected' : ''}>${LABEL[s]}</option>`).join('')}</select>`}
   ${filtersOn() ? '<button class="btn btn-ghost btn-sm" type="button" data-act="filtersReset">Reset filters</button>' : ''}
   <button class="btn btn-ghost btn-sm" type="button" data-act="csv">Export CSV</button><button class="btn btn-primary btn-sm" type="button" data-act="newLead">Add booking</button>${isOwner() ? '<button class="btn btn-ghost btn-sm" type="button" data-act="showDeleted">Deleted bookings</button>' : ''}
-  ${isOwner() ? (S.selMode ? `<button class="btn btn-ghost btn-sm" type="button" data-act="selectAll">Select all shown</button><button class="btn btn-dark btn-sm" type="button" data-act="deleteSelected"${S.sel.size ? '' : ' disabled'}>Delete selected (${S.sel.size})</button><button class="btn btn-ghost btn-sm" type="button" data-act="selectDone">Done</button>` : '<button class="btn btn-ghost btn-sm" type="button" data-act="selectMode">Select to delete</button>') : ''}</div><div class="list" id="list"></div>`;
+  ${canDelete() ? (S.selMode ? `<button class="btn btn-ghost btn-sm" type="button" data-act="selectAll">Select all shown</button><button class="btn btn-dark btn-sm" type="button" data-act="deleteSelected"${S.sel.size ? '' : ' disabled'}>Delete selected (${S.sel.size})</button><button class="btn btn-ghost btn-sm" type="button" data-act="selectDone">Done</button>` : '<button class="btn btn-ghost btn-sm" type="button" data-act="selectMode">Select to delete</button>') : ''}</div><div class="list" id="list"></div>`;
 }
 
 /* ---------- customers ---------- */
@@ -1057,7 +1059,7 @@ async function openLeadBase(id, silent) {
       <label class="label" for="ln">Notes</label><textarea id="ln" rows="3" maxlength="1000">${esc(l.notes || '')}</textarea>
       <label class="check"><input type="checkbox" id="lai"${l.ai_enabled ? ' checked' : ''}><span>AI assistant replies and automatic reminders for this booking</span></label></div>`;
   const P_HIST = `<div class="card" style="margin-top:12px" id="histCard"><h3>Booking history</h3><p class="tiny muted">Loading…</p></div>`;
-  const P_DEL = isOwner() ? '<div class="card" style="margin-top:12px"><h3>Delete this booking</h3><p class="tiny muted" style="margin:0 0 8px">A booking with no invoice or payment is erased. One that has either is moved to Deleted bookings, where you can restore it.</p><button class="btn btn-ghost btn-sm" type="button" data-act="deleteLead">Delete booking</button></div>' : '';
+  const P_DEL = canDelete() ? '<div class="card" style="margin-top:12px"><h3>Delete this booking</h3><p class="tiny muted" style="margin:0 0 8px">A booking with no invoice or payment is erased. One that has either is moved to Deleted bookings, where you can restore it.</p><button class="btn btn-ghost btn-sm" type="button" data-act="deleteLead">Delete booking</button></div>' : '';
   const P_TAKE = `    <div class="card" style="margin-top:12px"><h3>Take a payment</h3>
       <label class="label" for="pa">Amount (₹) <span class="muted" style="font-weight:400">(${S.leads.some((x) => x.phone === l.phone && x.id !== l.id && x.status === 'completed') ? 'returning customer' : 'new customer'} slot fee by default; saved as the amount due)</span></label><input id="pa" inputmode="numeric" value="${esc(l.amount_due || slotFeeFor(l))}" data-init="${esc(l.amount_due || slotFeeFor(l))}">
       <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><b>Money received already</b>
@@ -1128,13 +1130,10 @@ function askWarranty({ days, covers, excludes = '', start, issued }) {
 // Removes bookings. A booking with no invoice or payment is erased for good; one that has either is moved to "Deleted bookings" (hidden everywhere, restorable),
 // because invoices and payments are accounting records that must not disappear.
 async function removeBookings(ids, reason) {
-  const [inv, led] = await Promise.all([sb.from('invoices').select('lead_id').in('lead_id', ids), sb.from('ledger_entries').select('lead_id').in('lead_id', ids)]);
-  if (inv.error || led.error) return { error: (inv.error || led.error).message };
-  const held = new Set([...(inv.data ?? []), ...(led.data ?? [])].map((r) => r.lead_id));
-  const hard = ids.filter((i) => !held.has(i)), soft = ids.filter((i) => held.has(i));
-  if (hard.length) { const { error } = await sb.from('leads').delete().in('id', hard); if (error) return { error: error.message }; }
-  if (soft.length) { const { error } = await sb.from('leads').update({ deleted_at: new Date().toISOString(), deleted_reason: reason || null, next_followup_at: null }).in('id', soft); if (error) return { error: error.message }; }
-  return { erased: hard.length, archived: soft.length };
+  // Any admin can delete, in every situation: the database erases a booking with no invoice, payment or invoice number, and moves any other to Deleted bookings (the money records stay).
+  const { data, error } = await sb.rpc('admin_remove_bookings', { p_ids: ids, p_reason: reason || null });
+  if (error) return { error: error.message };
+  return { erased: Number(data && data.erased) || 0, archived: Number(data && data.archived) || 0 };
 }
 const removedMsg = (r) => (r.archived && r.erased ? `${r.erased} erased, ${r.archived} moved to Deleted bookings` : r.archived ? (r.archived === 1 ? 'Moved to Deleted bookings (it has an invoice or payment). The owner can restore it.' : `${r.archived} moved to Deleted bookings (they have invoices or payments)`) : `${r.erased} deleted`);
 function closeSheet() { $('#sheet').hidden = true; S.open = null; S.openCust = null; S.openMech = null; S.openCoupon = null; const back = S.backTo; S.backTo = null; if (back) setTimeout(() => { try { back(); } catch (e) { /* history is a convenience */ } }, 0); }
@@ -1504,7 +1503,7 @@ const ACT = {
   async deleteSelected() {
     const ids = [...S.sel]; if (!ids.length) return;
     if (!confirm(`Delete ${ids.length} booking${ids.length === 1 ? '' : 's'}? Ones with an invoice or payment are moved to Deleted bookings, the rest are erased.`)) return;
-    const r = await removeBookings(ids, 'Deleted by the owner');
+    const r = await removeBookings(ids, 'Deleted by an admin');
     if (r.error) return toast('Could not delete: ' + r.error);
     await audit('booking_deleted', { count: ids.length, archived: r.archived }); toast(removedMsg(r));
     S.selMode = false; S.sel = new Set(); await loadLeads(); render();
@@ -1573,7 +1572,7 @@ const ACT = {
   async deleteLead() {
     const l = S.leads.find((x) => x.id === S.open); if (!l) return;
     if (!confirm(`Delete ${l.booking_id ? 'booking ' + l.booking_id : 'the lead'} for ${l.name}?`)) return;
-    const r = await removeBookings([l.id], 'Deleted by the owner');
+    const r = await removeBookings([l.id], 'Deleted by an admin');
     if (r.error) return toast('Could not delete: ' + r.error);
     await audit('booking_deleted', { ref: l.ref, archived: r.archived }); toast(removedMsg(r));
     closeSheet(); await loadLeads(); render();

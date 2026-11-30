@@ -64,3 +64,13 @@ test('every Crew dialog (New booking, Edit booking, ...) has Cancel at the top a
   assert.match(u, /<div class="modal-head"><h2>\$\{esc\(title\)\}<\/h2>\$\{cancel \? `<button class="btn ghost" type="button" data-close/);
   assert.match(c, /\.modal-back>\.modal \.modal-head\{[^}]*position:sticky/); assert.match(c, /\.modal-back>\.modal \.row\.end\{[^}]*position:sticky;bottom:/);
 });
+
+test('Today counts only confirmed bookings; Service Watch ignores closed bookings; any admin can delete a booking in every situation', async () => {
+  const fs = await import('node:fs');
+  const a = fs.readFileSync(new URL('../admin/admin.js', import.meta.url), 'utf8');
+  assert.match(a, /week\.filter\(isBookedLead\)\.length\}<\/b><span>Confirmed bookings: \$\{rl\}/); assert.doesNotMatch(a, /<b>\$\{week\.length\}<\/b><span>Bookings:/);
+  assert.match(a, /sb\.rpc\('admin_remove_bookings'/); assert.match(a, /const canDelete = \(\) => \['owner', 'admin'\]\.includes\(S\.me\?\.role\)/); assert.match(a, /const P_DEL = canDelete\(\)/);
+  const m = fs.readFileSync(new URL('../supabase/migrations/20270161000000_service_watch_closed_remove_bookings.sql', import.meta.url), 'utf8');
+  assert.match(m, /l\.status in \('paid','scheduled'\) and l\.created_at/); assert.doesNotMatch(m, /l\.status in \('paid','scheduled','completed'\) and l\.created_at/);
+  assert.match(m, /exception when foreign_key_violation then held := true/); assert.match(m, /invoice_numbers n where n\.lead_id = i/); assert.match(m, /if not public\.is_admin\(\) then raise exception/);
+});
