@@ -61,16 +61,16 @@ export function payoutShareText({ mechanicName, job }) {
 /** The WhatsApp request to a GARAGE for the company share, in one fixed pattern. job: as for payoutShareText. net = what to pay now (owed minus set off), url = the Cashfree link. */
 export function garageRequestMessage({ garageName, job, net, url }) {
   const j = job, L = [];
-  L.push('*Mechanix Pro · Payment request*', `Booking: ${j.ref}`, `Garage: ${garageName || ''}`, `Date: ${j.date}`, '');
-  L.push('*Job*', `Type: ${PLACES[j.place] || 'In garage'}`, `Service amount (before GST): ${rupee(j.service)}`, `GST: ${rupee(j.gst || 0)}`, `Invoice total: ${rupee(j.total)}`, '');
-  L.push('*Sharing*', `Garage share (${j.pct}%): ${rupee(j.earnings)}`, `Mechanix Pro commission (${100 - j.pct}%): ${rupee(j.company)}`);
-  if (j.adjust) L.push(`Adjustment: ${signed(j.adjust)}${j.adjustNote ? ` (${j.adjustNote})` : ''}`);
-  L.push('');
   const bc = j.byChannel || {}, paidToUs = (bc.company_manual || 0) + (bc.company_portal || 0);
-  L.push('*Money*', `Paid to Mechanix Pro: ${rupee(paidToUs)}`, `Collected by the garage: ${rupee(bc.mechanic || 0)}`, `Garage owes Mechanix Pro: ${rupee(j.remitDue)}`);
-  if (j.payoutDue > 0.005) L.push(`Mechanix Pro owes the garage: ${rupee(j.payoutDue)}`);
-  L.push(`*Amount to pay now: ${rupee(net)}*`, '');
-  L.push('*Pay here*', String(url || '').trim(), 'The link is valid for 3 days. When it is paid, this job is settled.', '', 'Mechanix Pro');
+  // The ask and the link come first, so the message is clear even if a phone shows it as one block. The working follows, in short labelled sections.
+  L.push('*Mechanix Pro · Payment request*', `Please pay *${rupee(net)}* for booking ${j.ref}.`, `Garage: ${garageName || ''} · Job date: ${j.date}`, '');
+  L.push('*Pay here (valid for 3 days)*', String(url || '').trim(), '');
+  L.push('*How this amount is worked out*', `Invoice total: ${rupee(j.total)} (service ${rupee(j.service)} + GST ${rupee(j.gst || 0)})`, `Garage share ${j.pct}%: ${rupee(j.earnings)}`, `Mechanix Pro share ${100 - j.pct}%: ${rupee(j.company)}`);
+  if (j.adjust) L.push(`Adjustment: ${signed(j.adjust)}${j.adjustNote ? ` (${j.adjustNote})` : ''}`);
+  L.push('', '*Money received*', `Paid to Mechanix Pro: ${rupee(paidToUs)}`, `Collected by the garage: ${rupee(bc.mechanic || 0)}`, '');
+  L.push('*Settlement*', `Garage owes Mechanix Pro: ${rupee(j.remitDue)}`);
+  if (j.payoutDue > 0.005) L.push(`Mechanix Pro owes the garage: −${rupee(Math.min(j.payoutDue, j.remitDue))} (taken off)`);
+  L.push(`*Amount to pay now: ${rupee(net)}*`, '', 'When this is paid, the job is settled. Thank you.', 'Mechanix Pro');
   return L.join('\n');
 }
 

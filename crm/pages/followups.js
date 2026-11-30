@@ -21,9 +21,10 @@ export async function render(root, ctx) {
 async function draw(root, ctx) {
   const all = ctx.can('view_all_leads');
   // Everyone on the team sees follow-ups: their own, and the open leads nobody owns yet (so none is missed). Supervisors see all.
-  let raw;
-  if (all) raw = await rpc('crm_queue', { p_view: 'all', p_search: null });
-  else { const [mine, free] = await Promise.all([rpc('crm_queue', { p_view: 'mine', p_search: null }), rpc('crm_queue', { p_view: 'unassigned', p_search: null }).catch(() => [])]); const seen = new Set(); raw = [...(mine || []), ...(free || [])].filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true))); }
+  // The database lets only the supervisor role read the whole queue, even for someone who has the view-all permission. If it refuses, fall back to own plus unowned, so the page always loads.
+  let raw = null;
+  if (all) { try { raw = await rpc('crm_queue', { p_view: 'all', p_search: null }); } catch (e) { raw = null; } }
+  if (!raw) { const [mine, free] = await Promise.all([rpc('crm_queue', { p_view: 'mine', p_search: null }), rpc('crm_queue', { p_view: 'unassigned', p_search: null }).catch(() => [])]); const seen = new Set(); raw = [...(mine || []), ...(free || [])].filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true))); }
   const missed = missedCallQueue(raw);
   let qraw = [], qOff = false;
   try { qraw = await rpc('crm_quotes_waiting'); } catch (e) { qOff = true; }

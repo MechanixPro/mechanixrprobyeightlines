@@ -50,3 +50,10 @@ test('a paid and confirmed booking is not a follow-up: not in the queue, the lis
   assert.match(m, /new\.crm_next_action_at := null; new\.next_followup_at := null/);
   assert.match(fs.readFileSync(new URL('../supabase/functions/follow-up/index.ts', import.meta.url), 'utf8'), /\.is\('booking_id', null\)/);
 });
+
+test('the follow-ups page still loads when the database refuses the whole queue ("supervisors only"), by falling back to own plus unowned', async () => {
+  const fs = await import('node:fs');
+  const f = fs.readFileSync(new URL('../crm/pages/followups.js', import.meta.url), 'utf8');
+  assert.match(f, /try \{ raw = await rpc\('crm_queue', \{ p_view: 'all', p_search: null \}\); \} catch \(e\) \{ raw = null; \}/);
+  assert.match(f, /if \(!raw\) \{ const \[mine, free\]/);
+});

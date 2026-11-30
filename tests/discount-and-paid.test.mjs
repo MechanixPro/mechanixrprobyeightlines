@@ -122,8 +122,10 @@ test('the garage message follows one pattern with the link in it, the amount is 
   const job = { ref: 'MP-26-27-0152', date: '28 Nov 2026', place: 'garage', service: 11169, gst: 2010.42, total: 13179.42, pct: 75, earnings: 8376.75, company: 2792.25, adjust: 0, byChannel: { company_manual: 0, company_portal: 49, mechanic: 13321 }, remitDue: 4974.95, payoutDue: 30.7 };
   const m = garageRequestMessage({ garageName: 'SSK BIKE POINT', job, net: 4944.25, url: 'https://payments.cashfree.com/links/x1' });
   const heads = m.split('\n').filter((l) => /^\*[^*]+\*$/.test(l));
-  assert.deepEqual(heads, ['*Mechanix Pro · Payment request*', '*Job*', '*Sharing*', '*Money*', '*Amount to pay now: ₹4,944.25*', '*Pay here*']);
-  assert.match(m, /Garage owes Mechanix Pro: ₹4,974\.95/); assert.match(m, /Mechanix Pro owes the garage: ₹30\.70/); assert.match(m, /\nhttps:\/\/payments\.cashfree\.com\/links\/x1\n/);
+  assert.deepEqual(heads, ['*Mechanix Pro · Payment request*', '*Pay here (valid for 3 days)*', '*How this amount is worked out*', '*Money received*', '*Settlement*', '*Amount to pay now: ₹4,944.25*']);
+  assert.match(m, /Please pay \*₹4,944\.25\* for booking MP-26-27-0152\./);
+  assert.ok(m.indexOf('https://payments.cashfree.com/links/x1') < m.indexOf('How this amount is worked out'), 'the ask and the link come before the working');
+  assert.match(m, /Garage owes Mechanix Pro: ₹4,974\.95/); assert.match(m, /Mechanix Pro owes the garage: −₹30\.70 \(taken off\)/); assert.match(m, /\nhttps:\/\/payments\.cashfree\.com\/links\/x1\n/);
   const a = src('admin/admin.js');
   assert.match(a, /Nothing was sent to the garage/); assert.match(a, /!data\.url/); assert.match(a, /data-offset=/); assert.match(a, /Math\.min\(a\.payoutDue, a\.remitDue\)/);
   assert.match(src('supabase/functions/garage-pay-link/index.ts'), /offset: String\(offset\)/);
