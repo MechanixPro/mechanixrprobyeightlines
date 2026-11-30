@@ -18,6 +18,7 @@ import { docKey, latestDocs, nextDocKey, combineDocs, mechanicCut, snapshotRow, 
 import { jobAccount, mechanicAccount, summaryCards } from './ledger.js';
 import { buildEntry } from './ledger-forms.js';
 import { filterAccounts, salesCsv, ledgerCsv, entryLabel } from './sales-view.js';
+import { tellUrl, customerDetailsMessage, customerPayLinkMessage } from './tell-mechanic.js';
 import { effectiveRate, jobSplit, cleanCommission, payoutShareText, statementShareText, PLACES } from './commission.js';
 import { customerSummaries, customerLeads, normPhone, bookingRows, summarize } from './customer-bookings.js';
 import { adsConversions } from './ads-export.js';
@@ -739,6 +740,13 @@ async function syncCommissionSnapshots() {
   if (!rows.length) return;
   try { await adminRpc('admin_commission_sync', { p_rows: rows }); await loadCommissions(); } catch (e) { console.error('commission sync', e); }
 }
+// Share the booking details or the payment link with the CUSTOMER on WhatsApp (wa.me, nothing is sent from here). Neither message carries a phone or street address.
+function shareBtns(l) {
+  const b = bikeOf(l), bike = b ? [b.brand && b.brand !== 'Other' ? b.brand : '', b.model].filter(Boolean).join(' ') : '';
+  const details = tellUrl(l.phone, customerDetailsMessage({ name: l.name, bookingId: l.booking_id, service: [svcName(l.service_id), ...(l.addons || []).map((x) => svcName(x))].filter(Boolean).join(' + '), bike, area: l.area, date: l.preferred_date, slot: l.preferred_slot }));
+  const pay = l.payment_link ? tellUrl(l.phone, customerPayLinkMessage({ name: l.name, bookingId: l.booking_id, amount: l.amount_due, url: l.payment_link })) : null;
+  return (details ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="details" href="${esc(details)}">Share booking details on WhatsApp</a>` : '') + (pay ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="paylink" href="${esc(pay)}">Share payment link on WhatsApp</a>` : '');
+}
 const waLink = (phone, text) => 'https://wa.me/91' + String(phone || '').replace(/\D/g, '').slice(-10) + '?text=' + encodeURIComponent(text);
 function payoutCard(l) {
   const m = S.mechanics.find((x) => x.id === l.mechanic_id); if (!m) return '';
@@ -975,7 +983,7 @@ async function openLeadBase(id, silent) {
   const { data: msgs } = await sb.from('messages').select('*').eq('lead_id', id).order('created_at').limit(200);
   const wa = 'https://wa.me/91' + l.phone;
   const DETAILS = `<div class="card"><dl class="kv"><dt>Customer</dt><dd>${esc(l.name)}<br><a href="tel:+91${esc(l.phone)}">+91 ${esc(l.phone)}</a></dd><dt>Service</dt><dd>${esc(svcName(l.service_id))}${(l.addons || []).length ? ' + ' + l.addons.map((a) => esc(svcName(a))).join(', ') : ''}</dd><dt>Estimate</dt><dd>${l.est_total ? rupee(l.est_total) : '—'}</dd><dt>Vehicle</dt><dd><select id="vsel" aria-label="Vehicle">${['bike', 'car', 'parts'].map((v) => `<option value="${v}"${v === vehicleOf(l) ? ' selected' : ''}>${VEHICLE_LABEL[v]}</option>`).join('')}</select>${l.vehicle_source === 'desk' ? ' <span class="tiny muted">set by the desk</span>' : ''}</dd><dt>Area</dt><dd>${esc(l.area || '—')}</dd><dt>When</dt><dd>${esc(l.preferred_date || '—')} · ${esc(l.preferred_time || SLOT[l.preferred_slot] || '—')}</dd>${leadDetailRows(l).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${k === 'Map pin' ? `<a href="${esc(v)}" target="_blank" rel="noopener">Open in Google Maps</a>` : esc(v)}</dd>`).join('')}<dt>Source</dt><dd>${esc(l.source)}${l.utm?.utm_campaign ? ' · ' + esc(l.utm.utm_campaign) : ''}</dd><dt>Created</dt><dd>${when(l.created_at)}</dd><dt>Reminders</dt><dd>${l.next_followup_at ? 'Next ' + when(l.next_followup_at) + ' (step ' + (l.followup_step + 1) + ' of 4)' : 'None scheduled'}</dd></dl>
-  <div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><a class="btn btn-wa btn-sm" href="${wa}" target="_blank" rel="noopener">Open WhatsApp chat</a><a class="btn btn-ghost btn-sm" href="tel:+91${esc(l.phone)}">Call</a></div></div>`, MECH = `${S.mechanics.filter((m) => m.id === l.mechanic_id).map((m) => `<option value="${m.id}"${m.id === l.mechanic_id ? ' selected' : ''}>${esc(m.name)} (earlier assignment)</option>`).join('')}`, CONV = `<div class="card"><h3>WhatsApp conversation</h3><div class="chat">${(msgs ?? []).map((m) => `<div class="bubble ${m.direction}">${esc(m.body)}<small>${m.direction === 'in' ? 'Customer' : m.sender === 'ai' ? 'AI assistant' : m.sender === 'staff' ? 'Team' : 'Automatic'} · ${when(m.created_at)}</small></div>`).join('') || '<p class="muted small">No messages yet. The conversation appears here once WhatsApp automation is connected.</p>'}</div></div>`;
+  <div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><a class="btn btn-wa btn-sm" href="${wa}" target="_blank" rel="noopener">Open WhatsApp chat</a><a class="btn btn-ghost btn-sm" href="tel:+91${esc(l.phone)}">Call</a>${shareBtns(l)}</div></div>`, MECH = `${S.mechanics.filter((m) => m.id === l.mechanic_id).map((m) => `<option value="${m.id}"${m.id === l.mechanic_id ? ' selected' : ''}>${esc(m.name)} (earlier assignment)</option>`).join('')}`, CONV = `<div class="card"><h3>WhatsApp conversation</h3><div class="chat">${(msgs ?? []).map((m) => `<div class="bubble ${m.direction}">${esc(m.body)}<small>${m.direction === 'in' ? 'Customer' : m.sender === 'ai' ? 'AI assistant' : m.sender === 'staff' ? 'Team' : 'Automatic'} · ${when(m.created_at)}</small></div>`).join('') || '<p class="muted small">No messages yet. The conversation appears here once WhatsApp automation is connected.</p>'}</div></div>`;
   S.dt = S.dt || 'booking'; { const ok = newUi() ? ['overview', 'estimate', 'money', 'partner', 'timeline'] : ['booking', 'money', 'customer', 'messages']; if (!ok.includes(S.dt)) S.dt = ok[0]; }
   const curState = (S.flow && S.flowFor === id && S.flow.state && S.flow.state.state) || stateFromLead(l);
   const dtab = (id, label) => `<button type="button" role="tab" data-dt="${id}" aria-selected="${S.dt === id}">${label}</button>`;

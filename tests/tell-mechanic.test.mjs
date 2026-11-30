@@ -48,3 +48,17 @@ test('red chip only for assigned, today or tomorrow, not told', () => {
   assert.equal(notToldYet({ ...row, preferred_date: '2026-11-08' }, { at: 'x' }, now), false);
   assert.equal(notToldYet({ ...row, mechanic_id: null, preferred_date: '2026-11-08' }, null, now), false);
 });
+
+test('customer details message carries booking, service, vehicle, area and slot, and no phone or street address', async () => {
+  const { customerDetailsMessage } = await import('../crm/tell-mechanic.js');
+  const t = customerDetailsMessage({ name: 'Asha Rao', bookingId: 'MP-26-27-0001', service: 'General service', bike: 'Honda Activa', area: 'HSR Layout', date: '2026-12-05', slot: 'morning', phone: '9845012345', address: '12 Some Street' });
+  assert.match(t, /^Hi Asha, your Mechanix Pro booking MP-26-27-0001 details\./);
+  assert.match(t, /Service: General service/); assert.match(t, /Vehicle: Honda Activa/); assert.match(t, /Area: HSR Layout/); assert.match(t, /Morning 9 to 12/);
+  assert.doesNotMatch(t, /9845012345|Some Street/);
+  assert.match(customerDetailsMessage({ name: 'Asha' }), /your Mechanix Pro request details/);
+});
+test('customer payment link message needs an https link and names the amount when given', async () => {
+  const { customerPayLinkMessage } = await import('../crm/tell-mechanic.js');
+  assert.equal(customerPayLinkMessage({ name: 'Asha', url: 'javascript:alert(1)' }), '');
+  assert.equal(customerPayLinkMessage({ name: 'Asha', amount: 599, bookingId: 'MP-1', url: 'https://rzp.io/l/abc' }), 'Hi Asha, here is your secure link to pay ₹599 for booking MP-1: https://rzp.io/l/abc');
+});

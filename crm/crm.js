@@ -3,6 +3,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { nextAction, stepGuard, lostReasonCheck, callQueue, vehicleOf, VEHICLE_LABEL, canSetVehicle, bookingLabel, idOr, canConfirmBooking, confirmBlockReason, canMarkJunk, canRestoreJunk, hasPii, OPEN, BOOKED, STATUS_LABEL, LOST_REASONS, SOURCE_LABEL, KIND_LABEL, sourceName, nextStatuses, validateLog, followUpPresets, localInputValue, telUrl, waUrl, firstMessage, ago, timerInfo, targetPercent, parseContacts, techJobMessage, unstaffedSoon, rankTechs, moveCheck, handoverStatus, canSendHandoverCode, handoverMessage, HANDOVER_KIND_LABEL } from './crm-rules.js';
 import { vehicleTag, stepper, setClient, rpc, $, $$, esc, rupee, when, toast, clean, debounce, modal, field, confirmBox, SLOTS } from './ui.js';
+import { tellUrl, customerDetailsMessage } from './tell-mechanic.js';
 import * as dashboard from './pages/dashboard.js';
 import * as leads from './pages/leads.js';
 import * as webleads from './pages/webleads.js';
@@ -408,7 +409,8 @@ function renderSheet() {
       ${canConfirmBooking(l, { canCreate: can('create_bookings'), userId: S.me.user_id, boss: canTech() }) ? '<button class="btn primary" type="button" data-act="confirmBooking">Confirm booking</button>' : ''}
       ${can('edit_leads') && mineOrBoss && !l.crm_won_at && !['lost', 'junk'].includes(l.status) ? '<button class="btn" type="button" data-act="editBooking">Edit booking</button>' : ''}
       ${l.mechanic_phone && canAct && l.status !== 'lost' ? `<button class="btn wa" type="button" data-act="sendJob">Send job to ${esc(String(l.mechanic_name || 'technician').split(' ')[0])}</button>` : ''}
-      ${can('assign_leads') && !BOOKED.includes(l.status) && !['lost', 'junk'].includes(l.status) ? '<button class="btn ghost" type="button" data-act="payLink">Custom amount link</button>' : ''}
+      ${detailsShare(l)}
+      ${can('assign_leads') && !['lost', 'junk'].includes(l.status) ? '<button class="btn wa" type="button" data-act="payLink">Share payment link on WhatsApp</button>' : ''}
       ${can('create_tickets') ? '<button class="btn ghost" type="button" data-act="ticket">Raise a ticket</button>' : ''}
       ${canMarkJunk(l, S.me.is_admin) ? '<button class="btn ghost" type="button" data-act="junkOpen">Mark as junk</button>' : ''}${canRestoreJunk(l, S.me.is_admin) ? '<button class="btn" type="button" data-act="junkRestore">Restore</button>' : ''}</div>
     ${l.status === 'junk' ? `<p class="alert">Junk${l.junk_reason ? ': ' + esc(l.junk_reason) : ''}. It is kept as data and left out of follow-ups, reminders and totals.</p>` : ''}
@@ -594,6 +596,12 @@ async function saveConfirm(f, body) {
   } catch (e) { $('#logErr').textContent = clean(e); $('#logSave').disabled = false; }
 }
 /* ---------- after a move: send the job to the technician ---------- */
+// Share the booking details with the customer on WhatsApp (wa.me, opens the chat with the text ready; no phone or street address in the text).
+function detailsShare(l) {
+  if (['lost', 'junk'].includes(l.status)) return '';
+  const url = tellUrl(l.phone, customerDetailsMessage({ name: l.name, bookingId: l.booking_id, service: l.service_name, bike: l.bike, area: l.area, date: l.preferred_date, slot: l.preferred_slot }));
+  return url ? `<a class="btn wa" target="_blank" rel="noopener" data-share="details" href="${esc(url)}">Share booking details on WhatsApp</a>` : '';
+}
 async function offerJobShare() {
   const l = S.detail && S.detail.lead; if (!l || !l.mechanic_phone) return;
   const first = String(l.mechanic_name || 'the technician').split(' ')[0];

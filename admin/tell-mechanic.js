@@ -50,3 +50,16 @@ export function notToldYet(row, told, now = new Date()) {
   const today = ymd(now), tomorrow = ymd(new Date(now.getTime() + 86400000));
   return row.preferred_date === today || row.preferred_date === tomorrow;
 }
+
+/** Message to the CUSTOMER with their booking details (no phone, no street address; they know those). f: { name, bookingId, service, bike, area, date, slot }. */
+export function customerDetailsMessage(f = {}) {
+  const line = (k, v) => (v ? `${k}: ${v}\n` : '');
+  const when = [dayText(f.date), SLOT_TEXT[f.slot] || ''].filter(Boolean).join(', ');
+  return `Hi${firstName(f.name) ? ' ' + firstName(f.name) : ''}, your Mechanix Pro ${f.bookingId ? 'booking ' + f.bookingId : 'request'} details.\n\n` + line('Service', f.service) + line('Vehicle', f.bike) + line('Area', f.area) + line('When', when)
+    + '\nTrack it any time: https://mechanixpro.in/track/';
+}
+/** Message to the CUSTOMER with a secure payment link. Needs a link; an amount is optional. */
+export function customerPayLinkMessage(f = {}) {
+  const url = String(f.url || '').trim(); if (!/^https:\/\//.test(url)) return '';
+  return `Hi${firstName(f.name) ? ' ' + firstName(f.name) : ''}, here is your secure link to pay${f.amount > 0 ? ' ₹' + Number(f.amount).toLocaleString('en-IN') : ''} for ${f.bookingId ? 'booking ' + f.bookingId : 'your request'}: ${url}`;
+}
