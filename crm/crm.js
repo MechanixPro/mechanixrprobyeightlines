@@ -4,6 +4,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { nextAction, stepGuard, lostReasonCheck, callQueue, vehicleOf, VEHICLE_LABEL, canSetVehicle, bookingLabel, idOr, canConfirmBooking, confirmBlockReason, canMarkJunk, canRestoreJunk, hasPii, OPEN, BOOKED, STATUS_LABEL, LOST_REASONS, SOURCE_LABEL, KIND_LABEL, sourceName, nextStatuses, validateLog, followUpPresets, localInputValue, telUrl, waUrl, firstMessage, ago, timerInfo, targetPercent, parseContacts, techJobMessage, unstaffedSoon, rankTechs, moveCheck, handoverStatus, canSendHandoverCode, handoverMessage, HANDOVER_KIND_LABEL } from './crm-rules.js';
 import { vehicleTag, stepper, setClient, rpc, $, $$, esc, rupee, when, toast, clean, debounce, modal, field, confirmBox, SLOTS } from './ui.js';
 import { tellUrl, customerDetailsMessage, partnerDetailsMessage } from './tell-mechanic.js';
+import { garageRequestMessage } from './commission.js';
 import * as dashboard from './pages/dashboard.js';
 import * as leads from './pages/leads.js';
 import * as webleads from './pages/webleads.js';
@@ -368,7 +369,7 @@ function card(l) {
 const rupee2 = (n) => '₹' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(Number(n) || 0) ? 0 : 2, maximumFractionDigits: 2 });
 async function openLead(id, kind) {
   S.open = id; S.busy = true;
-  try { S.detail = await rpc('crm_lead', { p_id: id }); S.rating = await rpc('crm_lead_rating', { p_lead: id }).catch(() => null); S.money = await rpc('crm_lead_money', { p_lead: id }).catch(() => null); S.handover = await rpc('crm_handovers', { p_lead: id }).catch(() => null); S.flow = await flow.load(id); S.detail.lead = flow.withFlow(S.detail.lead, S.flow); if (S.money) { S.detail.lead.paid_amount = Number(S.money.paid) || 0; if (S.money.invoice_total != null) S.detail.lead.invoice_total = Number(S.money.invoice_total); } /* the badge shows what the customer has paid in total and what is due, not the confirmation fee */ if (can('assign_leads')) S.users = await ctx.users(); } catch (e) { toast(clean(e), true); S.busy = false; return; }
+  try { S.detail = await rpc('crm_lead', { p_id: id }); S.rating = await rpc('crm_lead_rating', { p_lead: id }).catch(() => null); S.money = await rpc('crm_lead_money', { p_lead: id }).catch(() => null); S.handover = await rpc('crm_handovers', { p_lead: id }).catch(() => null); S.flow = await flow.load(id); S.detail.lead = flow.withFlow(S.detail.lead, S.flow); if (S.money) { S.detail.lead.paid_amount = Number(S.money.paid) || 0; if (S.money.invoice_total != null) S.detail.lead.invoice_total = Number(S.money.invoice_total); } /* the badge shows what the customer has paid in total and what is due, not the confirmation fee */ if (can('assign_leads')) S.users = await ctx.users(); await loadGarageDues(); } catch (e) { toast(clean(e), true); S.busy = false; return; }
   S.busy = false; S.kind = kind || 'note'; renderSheet();
 }
 // New booking head (redesign, Crew stage 1). On by default; open Crew with ?ui=2 to turn it on again, ?ui=1 to turn it off for this browser.
@@ -609,7 +610,30 @@ function doneShares(l) {
   const canLink = can('assign_leads') || can('send_payment_link');
   // A Done booking with money still to collect gets the payment link. With no invoice yet the balance is unknown, so the link dialog opens and the amount is typed there.
   const ask = !canLink || l.status !== 'completed' ? '' : left > 0.5 ? `<button class="btn primary" type="button" data-act="askPay" data-left="${Math.ceil(left)}">Ask for payment, ${rupee(Math.ceil(left))}</button>` : total == null ? '<button class="btn primary" type="button" data-act="payLink">Send payment link to collect the balance</button>' : '';
-  return partner + ask;
+  const gd = S.gdues, collect = l.status === 'completed' && gd && gd.netDue >= 1 && l.garage_id && !l.mechanic_id ? `<button class="btn primary" type="button" data-act="garagePay">Collect share from ${esc(String(pName).split(' ')[0])}, ${rupee2(gd.netDue)}${gd.setOff > 0 ? ' (net)' : ''}</button>` : '';
+  return partner + collect + ask;
+}
+// What a garage owes on a Done garage booking, worked out on the server (never in the browser), for people who run dispatch. Fails quietly: the button just does not show.
+async function loadGarageDues() {
+  S.gdues = null; const l = S.detail && S.detail.lead;
+  if (!l || l.status !== 'completed' || !l.garage_id || l.mechanic_id || !(can('assign_leads') || can('view_all_leads') || can('manage_technicians'))) return;
+  try { const { data } = await sb.functions.invoke('garage-pay-link', { body: { lead_id: l.id, dry: true } }); S.gdues = data && data.dues ? data.dues : null; } catch (e) { S.gdues = null; }
+}
+// Ask the garage for the company share: a Cashfree link for the NET amount (owed less what Mechanix Pro owes it), sent in the fixed WhatsApp message. Nothing is sent unless the link exists.
+async function garagePay(btn) {
+  const l = S.detail && S.detail.lead; if (!l) return;
+  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Making link…';
+  try {
+    const { data, error } = await sb.functions.invoke('garage-pay-link', { body: { lead_id: l.id } });
+    let why = (data && data.error) || ''; if (!why && error?.context?.json) { try { why = (await error.context.json()).error || ''; } catch (x) { /* ignore */ } }
+    if (error || !data || data.error || !data.url) return toast('Could not make the payment link: ' + (why || (error && error.message) || 'try again') + '. Nothing was sent to the garage.', true);
+    const d = data.dues || S.gdues; const phone = l.garage_phone || data.phone || '';
+    if (!d || !phone) return toast('Link made for ' + rupee2(data.amount) + ' but there is no garage number to message. Copy it from Admin.', true);
+    const text = garageRequestMessage({ garageName: d.garageName || l.garage_name, net: data.amount, url: data.url, job: { ref: d.ref, date: new Date(d.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), place: d.place, service: d.service, gst: d.gst, total: d.total, pct: d.pct, adjust: d.adjust, adjustNote: d.adjustNote || '', earnings: d.earnings, company: d.company, byChannel: d.byChannel, remitDue: d.remitDue, payoutDue: d.payoutDue } });
+    const w = window.open(tellUrl(phone, text), '_blank', 'noopener');
+    toast(w ? 'Link made for ' + rupee2(data.amount) + '. WhatsApp is open with the message and the link ready to send.' : 'Link made for ' + rupee2(data.amount) + ', but the browser blocked WhatsApp. Allow pop-ups and tap again.', !w);
+    await loadGarageDues();
+  } finally { btn.disabled = false; btn.textContent = old; }
 }
 async function askPay(btn) {
   const l = S.detail && S.detail.lead, amount = parseInt(btn && btn.dataset ? btn.dataset.left : '', 10);
@@ -740,6 +764,7 @@ document.addEventListener('click', async (e) => {
     if (act === 'chatRefresh') { await refreshChat(true); return toast('Checked.'); }
     if (act === 'tplFollowup') return await sendTemplate('followup');
     if (act === 'tplRating') return await sendTemplate('rating');
+    if (act === 'garagePay') return await garagePay(b);
     if (act === 'askPay') return await askPay(b);
     if (act === 'payLink') return sendPaymentLink(ctx, S.detail.lead, () => afterChange(false));
     if (act === 'ticket') { const l = S.detail.lead; const { newTicket } = tickets; return newTicket(ctx, { lead: l.id, title: 'Issue with ' + l.name + (bookingLabel(l) ? ' (' + bookingLabel(l) + ')' : '') }); }

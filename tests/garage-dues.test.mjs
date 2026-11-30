@@ -42,3 +42,15 @@ test('reversed entries do not count, and the garage percent follows the booking,
   assert.equal(garagePct({ lead: {}, garage: { payout_rate: null }, standard: 30 }), 30);
   assert.equal(garagePct({ lead: {}, garage: null, standard: undefined }), 30);
 });
+
+import { readFileSync } from 'node:fs';
+test('Crew has the garage link: dues from the server, the net button, the fixed message, and nothing sent without a link', () => {
+  const c = readFileSync(new URL('../crm/crm.js', import.meta.url), 'utf8');
+  assert.match(c, /garage-pay-link', \{ body: \{ lead_id: l\.id, dry: true \}/); assert.match(c, /data-act="garagePay"/); assert.match(c, /act === 'garagePay'/);
+  assert.match(c, /garageRequestMessage\(\{ garageName/); assert.match(c, /Nothing was sent to the garage/); assert.match(c, /\|\| !data\.url\)/);
+  assert.equal(readFileSync(new URL('../crm/commission.js', import.meta.url), 'utf8'), readFileSync(new URL('../admin/commission.js', import.meta.url), 'utf8'));
+  const f = readFileSync(new URL('../supabase/functions/garage-pay-link/index.ts', import.meta.url), 'utf8');
+  assert.match(f, /crm_garage_gate/); assert.match(f, /if \(b\.dry\) return json/); assert.match(f, /else if \(dues\) \{ amount = dues\.netDue; offset = dues\.setOff; \}/);   // a team member never sends the amount
+  const m = readFileSync(new URL('../supabase/migrations/20270160000000_crm_garage_dues.sql', import.meta.url), 'utf8');
+  assert.match(m, /view_all_leads/); assert.match(m, /manage_technicians/); assert.match(m, /crm_can_see/);
+});
