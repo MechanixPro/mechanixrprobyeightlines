@@ -2193,7 +2193,7 @@ async function openInvoice(lead, opts = {}) {
 }
 
 /* ---------- today board ---------- */
-function dispatch() { return '<div class="view-head"><div><h1>Dispatch</h1><p>Paid bookings for the next days. Unassigned first, by slot time. Assign or move a garage here.</p></div></div><div id="dpWrap" aria-live="polite">' + LOADING + '</div>'; }
+function dispatch() { return '<div class="view-head"><div><h1>Dispatch</h1><p>Paid bookings that are not finished: next days, overdue and undated ones too. Unassigned first, by day and slot. Assign or move a garage here.</p></div></div><div id="dpWrap" aria-live="polite">' + LOADING + '</div>'; }
 async function loadCustIssues() {
   const w = $('#ciList'); if (!w) return;
   try { const { data, error } = await sb.rpc('crm_open_issues', { p_status: S.ciFilter || 'open', p_limit: 100 }); if (error) throw error; w.innerHTML = flow.issuesHtml(data || []); document.querySelectorAll('[data-ci]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ci === (S.ciFilter || 'open')))); }

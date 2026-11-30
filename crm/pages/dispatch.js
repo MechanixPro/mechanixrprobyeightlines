@@ -8,7 +8,7 @@ export async function render(root, ctx) {
   seen = rows.length ? await rpc('crm_tech_seen', { p_ids: rows.filter((r) => r.mechanic_id).map((r) => r.id) }).catch(() => ({})) : {};   // mechanic last seen, for jobs On the way or Arrived
   tell = await ctx.flow.loadTell(rows);
   const open = rows.filter((r) => !r.mechanic_id && !r.garage_id).length;
-  root.innerHTML = `${head('Dispatch', 'Paid bookings for the next days. Unassigned ones come first, by slot time. Assign a mechanic, then press Tell mechanic.', '')}
+  root.innerHTML = `${head('Dispatch', 'Paid bookings that are not finished: next days, overdue and undated ones too. Unassigned ones come first, by day and slot. Assign a mechanic, then press Tell mechanic.', '')}
     <p class="small muted" role="status">${rows.length} paid ${rows.length === 1 ? 'booking' : 'bookings'} · <b>${open}</b> without a mechanic or garage</p><div id="dispatchList">${ctx.flow.dispatchHtml(rows, seen, tell)}</div>`;
   const list = root.querySelector('#dispatchList');
   ctx.flow.bindDispatch(list, () => rows, () => tell, () => { list.innerHTML = ctx.flow.dispatchHtml(rows, seen, tell); });
