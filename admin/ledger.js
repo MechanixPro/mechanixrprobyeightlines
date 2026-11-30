@@ -46,8 +46,9 @@ export function jobAccount({ invoice, entries = [], mechanic = null, now = Date.
   const total = r2(invoice.total), service = r2(invoice.taxable), gst = r2(total - service);
   const collected = r2(byChannel.company_manual + byChannel.company_portal + byChannel.mechanic);
   const outstanding = r2(Math.max(0, total - collected - writtenOff)), credit = r2(Math.max(0, collected + writtenOff - total));
-  const hasMech = !!(invoice.mechanic_id || mechanic);
-  const pct = hasMech ? Math.min(100, Math.max(0, Math.round(Number(invoice.mechanic_id ? invoice.mechanic_rate : (mechanic && mechanic.payout_rate)) || 0))) : 0;
+  const garage = !invoice.mechanic_id && !mechanic && !!invoice.garage_id;   // a garage job with no mechanic: the garage is the partner (same split rules, no mechanic row to settle against)
+  const hasMech = !!(invoice.mechanic_id || mechanic || garage);
+  const pct = hasMech ? Math.min(100, Math.max(0, Math.round(Number(invoice.mechanic_id ? invoice.mechanic_rate : mechanic ? mechanic.payout_rate : invoice.garage_rate) || 0))) : 0;
   const adjust = Number(invoice.commission_adjust) || 0, earningsTotal = r2(Math.min(service, Math.max(0, (service * pct) / 100 + adjust))), companyShareTotal = r2(service - earningsTotal);
   const denom = Math.max(total, collected);
   const fc = denom > 0 ? (byChannel.company_manual + byChannel.company_portal) / denom : 0, fm = denom > 0 ? byChannel.mechanic / denom : 0;
@@ -56,7 +57,7 @@ export function jobAccount({ invoice, entries = [], mechanic = null, now = Date.
   const overdue = outstanding > EPS && now - new Date(invoice.issued_at).getTime() > overdueDays * 864e5;
   return {
     lead_id: invoice.lead_id, ref: invoice.ref, number: invoice.number, issuedAt: invoice.issued_at, customer: invoice.customer_name, phone: invoice.customer_phone || null, hasGst: !!invoice.has_gst, gstRate: invoice.gst_rate,
-    mechanicId: invoice.mechanic_id || (mechanic && mechanic.id) || null, mechanicName: invoice.mechanic_name || (mechanic && mechanic.name) || null,
+    mechanicId: invoice.mechanic_id || (mechanic && mechanic.id) || null, mechanicName: invoice.mechanic_name || (mechanic && mechanic.name) || (garage ? invoice.garage_name || 'the garage' : null), partnerKind: garage ? 'garage' : hasMech ? 'mechanic' : null,
     service, gst, total, mechanicPct: pct, commissionAdjust: r2(adjust), jobPlace: invoice.job_place || 'doorstep', adjustNote: invoice.commission_note || '', companyPct: 100 - pct, earningsTotal, companyShareTotal,
     byChannel, collected, outstanding, credit, writtenOff: r2(writtenOff), gatewayFees: r2(gatewayFees),
     payoutObligation, inHand, remitObligation, remitAllocated: r2(allocated.remit || 0), payoutAllocated: r2(allocated.payout || 0), remitDue, payoutDue,

@@ -50,3 +50,7 @@ test('an online payment can carry the gateway fee, transaction id and settlement
   const m = buildEntry('payment', { amount: '500', by: 'company_manual', gatewayFee: '5', txn: 'x', on: today }, ctx);
   assert.deepEqual([m.entry.gateway_fee ?? 0, m.entry.gateway_txn_id ?? null], [0, null]);
 });
+test('a payment collected by a garage is allowed on a garage job and uses the partner-held channel', () => {
+  const r = buildEntry('payment', { amount: '500', by: 'mechanic', on: today }, { ...ctx, lead: { id: 'L2', garage_id: 'G1' } });
+  assert.deepEqual([r.ok, r.entry.collected_by, r.entry.mechanic_id], [true, 'mechanic', null]);
+});

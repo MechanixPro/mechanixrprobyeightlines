@@ -18,9 +18,9 @@ export function filterAccounts(rows, { from, to, mechanic, status, q, channel, g
   });
 }
 
-export function entryLabel(e) {
+export function entryLabel(e, partnerKind = 'mechanic') {
   switch (e.entry_type) {
-    case 'customer_payment': return e.collected_by === 'mechanic' ? 'Customer paid the mechanic' : e.collected_by === 'company_portal' ? 'Customer paid online' : 'Customer paid the company';
+    case 'customer_payment': return e.collected_by === 'mechanic' ? 'Customer paid the ' + (partnerKind === 'garage' ? 'garage' : 'mechanic') : e.collected_by === 'company_portal' ? 'Customer paid online' : 'Customer paid the company';
     case 'refund': return 'Refund to customer';
     case 'write_off': return 'Balance written off';
     case 'remittance': return 'Mechanic paid the company';
