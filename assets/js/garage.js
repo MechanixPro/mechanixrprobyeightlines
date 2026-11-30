@@ -799,6 +799,7 @@
     function renderHelp() {
       shell([el('div', { class: 'g-h' }, [el('h1', { text: 'Help' })]),
         section('Call or WhatsApp our team', [el('p', { text: 'Questions about a job, a payment or this app? Reach the Mechanix Pro team here.' }), teamButtons()]),
+        section('Practise first', [el('p', { text: 'A practice version of this app, with sample jobs. Nothing in it is real.' }), el('a', { class: 'g-btn g-btn-primary g-wide', id: 'gTraining', href: '/garage/training/', text: 'Open the live demo training' })]),
         section('Using this app', [el('ul', { class: 'g-bul' }, [el('li', { text: 'Tap a job to see the vehicle, the work and the customer’s first name.' }), el('li', { text: 'Mark each step as it happens. Add photos if you can.' }), el('li', { text: 'Work can start only after the customer approves the quote. Send your estimate first.' }), el('li', { text: 'Tap Lock when you leave the phone with others.' })])]),
         section('Add to your home screen', [el('div', { id: 'gInstall2' })])], 'help');
       if (win.MXP_INSTALL) win.MXP_INSTALL.mount(d.getElementById('gInstall2'), win);
