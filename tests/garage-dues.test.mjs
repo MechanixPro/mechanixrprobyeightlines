@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { jobDues, sumEntries, garagePct } from '../supabase/functions/_shared/garage-dues.ts';
+import { jobAccount } from '../admin/ledger.js';
+
+const NOW = Date.parse('2026-11-30T08:00:00Z');
+const inv = (o = {}) => ({ lead_id: 'L1', ref: 'R', number: 'N', issued_at: '2026-11-28T10:00:00Z', taxable: 11169, cgst: 1005.21, sgst: 1005.21, total: 13179.42, gst_rate: 18, has_gst: true, garage_id: 'G1', garage_name: 'SSK', garage_rate: 75, mechanic_id: null, customer_name: 'X', ...o });
+let n = 0;
+const E = (o) => ({ id: 'e' + ++n, created_at: '2026-11-28T11:00:00Z', occurred_on: '2026-11-28', lead_id: 'L1', ...o });
+const pay = (amount, by) => E({ entry_type: 'customer_payment', collected_by: by, amount });
+
+// The server's maths must give exactly what the Admin ledger gives for the same job.
+const cases = [
+  ['MP-26-27-0152: garage held 13,321, 49 online', 13179.42, 11169, 75, 0, [pay(49, 'company_portal'), pay(13321, 'mechanic')]],
+  ['all collected by the garage', 1180, 1000, 40, 0, [pay(1180, 'mechanic')]],
+  ['all collected by the company', 1180, 1000, 40, 0, [pay(1180, 'company_manual')]],
+  ['half and half with an adjustment', 2360, 2000, 60, -50, [pay(1000, 'company_portal'), pay(1360, 'mechanic')]],
+  ['nothing collected yet', 1180, 1000, 40, 0, []],
+];
+for (const [name, total, taxable, pct, adjust, entries] of cases) {
+  test('server dues equal the Admin ledger: ' + name, () => {
+    const a = jobAccount({ invoice: inv({ total, taxable, garage_rate: pct, commission_adjust: adjust }), entries, now: NOW });
+    const s = sumEntries(entries), d = jobDues({ total, taxable, byChannel: s.byChannel, pct, adjust, allocated: s.allocated });
+    for (const [x, y] of [['remitObligation', 'remitObligation'], ['payoutObligation', 'payoutObligation'], ['remitDue', 'remitDue'], ['payoutDue', 'payoutDue'], ['earnings', 'earningsTotal'], ['company', 'companyShareTotal'], ['collected', 'collected']]) assert.equal(d[x], a[y], x);
+  });
+}
+
+test('the net amount asked of a garage is what it owes less what Mechanix Pro owes it (MP-26-27-0152: 4,974.95 less 30.70)', () => {
+  const entries = [pay(49, 'company_portal'), pay(13321, 'mechanic')], s = sumEntries(entries);
+  const d = jobDues({ total: 13179.42, taxable: 11169, byChannel: s.byChannel, pct: 75, allocated: s.allocated });
+  assert.equal(d.remitDue, 4974.95); assert.equal(d.payoutDue, 30.7); assert.equal(d.setOff, 30.7); assert.equal(d.netDue, 4944.25);
+  const after = sumEntries([...entries, E({ entry_type: 'remittance', amount: 4944.25 }), E({ entry_type: 'remittance', amount: 30.7 }), E({ entry_type: 'payout', amount: 30.7 })]);
+  const done = jobDues({ total: 13179.42, taxable: 11169, byChannel: after.byChannel, pct: 75, allocated: after.allocated });
+  assert.equal(done.remitDue, 0); assert.equal(done.payoutDue, 0); assert.equal(done.netDue, 0);
+});
+
+test('reversed entries do not count, and the garage percent follows the booking, the garage, then the standard rate', () => {
+  const p = pay(500, 'mechanic'), rev = E({ entry_type: 'reversal', reverses_id: p.id, amount: 500 });
+  assert.equal(sumEntries([p, rev]).byChannel.mechanic, 0);
+  assert.equal(garagePct({ lead: { commission_pct: 60 }, garage: { payout_rate: 75 }, standard: 30 }), 60);
+  assert.equal(garagePct({ lead: { commission_pct: null }, garage: { payout_rate: 75 }, standard: 30 }), 75);
+  assert.equal(garagePct({ lead: {}, garage: { payout_rate: null }, standard: 30 }), 30);
+  assert.equal(garagePct({ lead: {}, garage: null, standard: undefined }), 30);
+});

@@ -22,3 +22,4 @@ watch.js
 geo-parse.js
 manage-rules.js
 booking-head.js
+commission.js
