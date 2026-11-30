@@ -3,7 +3,7 @@
 
 /* ---------- Status list ---------- */
 /** Exactly these options, in this order, with these labels (state keys come from crm_booking_state). */
-export const STATUS_OPTIONS = [['new', 'New'], ['contacted', 'Contacted'], ['quoted', 'Quote sent'], ['payment_sent', 'Advance link sent'], ['paid', 'Booked'], ['scheduled', 'Booked (visit scheduled)'], ['cancelled_customer', 'Customer cancelled'], ['lost', 'Lost'], ['completed', 'Done'], ['ready_for_delivery', 'Vehicle ready for delivery'], ['delivered', 'Vehicle delivered'], ['closed', 'Booking closed']];
+export const STATUS_OPTIONS = [['new', 'New'], ['contacted', 'Contacted'], ['quoted', 'Quote sent'], ['payment_sent', 'Advance link sent'], ['paid', 'Booked'], ['scheduled', 'Visit scheduled'], ['cancelled_customer', 'Customer cancelled'], ['lost', 'Lost'], ['completed', 'Done'], ['ready_for_delivery', 'Vehicle ready for delivery'], ['delivered', 'Vehicle delivered'], ['closed', 'Booking closed']];
 /** These keep saving through the Save changes bar. */
 export const PLAIN_STATES = ['new', 'contacted', 'quoted', 'payment_sent', 'paid', 'scheduled', 'lost'];
 /** These have side effects (messages, refunds), so choosing one opens a dialog instead of saving. */

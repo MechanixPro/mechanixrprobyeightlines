@@ -50,9 +50,9 @@ const rupee = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const when = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const BOOKED_STATUSES = ['paid', 'scheduled', 'completed'];
 const STATUSES = ['new', 'contacted', 'quoted', 'payment_sent', 'paid', 'scheduled', 'completed', 'lost'];
-// One vocabulary (ds.js): paid and scheduled both read "Booked" in pills, lists and the pipeline. The status dropdown must still be able to set either stored value, so its second entry reads "Booked (visit scheduled)".
+// One vocabulary (ds.js): paid and scheduled both read "Booked" in pills, lists and the pipeline. The status dropdown must still be able to set either stored value, so its second entry reads "Visit scheduled" (the word Booked appears once).
 const LABEL = Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [k, v.label]));
-const OPTION_LABEL = { ...LABEL, scheduled: 'Booked (visit scheduled)' };
+const OPTION_LABEL = { ...LABEL, scheduled: 'Visit scheduled' };
 // A lead has no booking ID until it is confirmed: show the ID when there is one, else the word Lead. The private ref (L-...) is never shown.
 const bid = (l) => (l && l.booking_id) || 'Lead';
 const bkg = (l) => (l && l.booking_id ? 'booking ' + l.booking_id : 'booking');
@@ -74,7 +74,7 @@ if (!C.supabaseUrl || !C.supabaseAnonKey) {
   throw new Error('Supabase not configured');
 }
 const sb = createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
-const S = { catalog: [], invNo: {}, icsel: new Set(), imode: false, isel: new Set(), me: null, tab: 'dash', lastTab: {}, invoices: [], invoicesAll: [], cb: { q: '', id: null }, ledger: [], sf: { period: 'month', mechanic: '', status: '', q: '', channel: '', gst: '', from: '', to: '' }, finJob: null, finKind: 'payment', mlOpen: null, ifl: { gst: '', rate: '', mechanic: '', period: 'month', q: '' }, leads: [], services: [], settings: {}, customers: [], bikes: [], mechanics: [], coupons: [], homeimgs: [], issues: [], pins: [], pq: '', waitlist: [], wi: '', wq: '', ifilter: 'open', selMode: false, sel: new Set(), range: '30d', df: { range: '7d', from: '', to: '', src: '', area: '', svc: '' }, cq: '', q: '', status: 'open', fFrom: '', fTo: '', assign: 'all', open: null, openCust: null, channel: null };
+const S = { catalog: [], invNo: {}, icsel: new Set(), imode: false, isel: new Set(), me: null, tab: 'dash', lastTab: {}, invoices: [], invoicesAll: [], cb: { q: '', id: null }, ledger: [], sf: { period: 'month', mechanic: '', status: '', q: '', channel: '', gst: '', from: '', to: '' }, finJob: null, finKind: 'payment', mlOpen: null, ifl: { gst: '', rate: '', mechanic: '', period: 'month', q: '' }, leads: [], services: [], settings: {}, customers: [], bikes: [], mechanics: [], coupons: [], homeimgs: [], issues: [], pins: [], pq: '', waitlist: [], wi: '', wq: '', ifilter: 'open', selMode: false, sel: new Set(), range: '30d', df: { range: '7d', from: '', to: '', src: '', area: '', svc: '' }, cq: '', q: '', status: 'paid', fFrom: '', fTo: '', assign: 'all', open: null, openCust: null, channel: null };
 
 // A failed action that nobody caught must still tell the person, never fail silently.
 window.addEventListener('unhandledrejection', (e) => { const r = e.reason; console.error('unhandled', r); toast('That did not work: ' + String((r && r.message) || r || 'something went wrong').replace(/^Error:\s*/, '').slice(0, 140)); });
@@ -392,7 +392,7 @@ function sourcesCard(week, rl = 'Last 7 days') {
 
 const addDays = (iso, n) => new Date(new Date(iso + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
 const dateRange = () => { const f = S.fFrom || '', t = S.fTo || ''; return f || t ? { from: f || '0000-01-01', to: t || (f ? f : '9999-12-31') } : null; };   // one date chosen = that day only
-const filtersOn = () => !!(S.fFrom || S.fTo || S.vehicle || S.assign !== 'all' || S.status !== 'open' || S.q);
+const filtersOn = () => !!(S.fFrom || S.fTo || S.vehicle || S.assign !== 'all' || S.status !== 'paid' || S.q);
 const isAssigned = (l) => !!(l.mechanic_id || l.garage_id);   // from the real assignment data, not the booking status
 function leads() {
   const tdy = todayIST(), tmr = addDays(tdy, 1), single = (d) => S.fFrom === d && S.fTo === d;
@@ -875,7 +875,7 @@ function headNew(l) {
     const inv = a ? null : buildInvoice(withBike(l), S.services, { customer: S.customers.find((cu) => cu.id === l.customer_id), bike: b });
     const total = a ? a.total : inv.total, paid = a ? a.collected : (l.paid_amount || 0), m = moneyTriple({ total: total || null, paid });
     const steps = progressSteps({ confirmed: flowPaid(l), assigned: isAssigned(l), stage: c && c.stage, quoteStatus: ap && ap.status, completed: l.status === 'completed', balance: m.balance, hasInvoice: hasLiveInvoice(l.id), closed: ['lost', 'junk', 'cancelled'].includes(l.status) });
-    return `<div class="head-new">${progressHtml(steps)}${moneyHtml(m)}${codeCardHtml(c && c.door)}</div>`;
+    return `<div class="head-new">${progressHtml(steps)}${moneyHtml(m)}${codeCardHtml(c && c.door, { actions: flowPaid(l) && !['lost', 'junk', 'cancelled'].includes(l.status) })}</div>`;
   } catch (e) { return ''; }
 }
 function summaryStrip(l) {
@@ -1795,7 +1795,7 @@ const ACT = {
   dateToday() { const d = todayIST(); const on = S.fFrom === d && S.fTo === d; S.fFrom = S.fTo = on ? '' : d; render(); },
   dateTomorrow() { const d = addDays(todayIST(), 1); const on = S.fFrom === d && S.fTo === d; S.fFrom = S.fTo = on ? '' : d; render(); },
   dateClear() { S.fFrom = S.fTo = ''; render(); },
-  filtersReset() { S.fFrom = S.fTo = ''; S.vehicle = ''; S.assign = 'all'; S.status = 'open'; S.q = ''; render(); },
+  filtersReset() { S.fFrom = S.fTo = ''; S.vehicle = ''; S.assign = 'all'; S.status = 'paid'; S.q = ''; render(); },
   newBookingForCustomer() { const c = S.customers.find((x) => x.id === S.openCust); if (c) openNewBooking(c); },
   async saveNewBooking() {
     const v = (id) => ($('#' + id)?.value ?? '');

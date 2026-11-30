@@ -284,6 +284,13 @@ export function createFlow(deps) {
     async assignPick(lead) { return actions.garageAssign(lead); },
     async jobLink(lead) { const url = await rpc('crm_tech_link', { p_lead: lead.id }); dialog({ title: 'Job link', intro: 'Send this link to the mechanic on WhatsApp. It shows the job, takes the customer’s code and the visit steps.', body: `<p class="flow-box2">${esc(url)}</p><div class="flow-row"><button class="flow-btn" type="button" id="fl-c">Copy link</button></div>`, onOpen: (f) => f.querySelector('#fl-c').addEventListener('click', () => copy(url)) }); },
     async doorCode(lead) { const code = await rpc('crm_door_code', { p_lead: lead.id }); dialog({ title: 'Customer code', intro: 'Only for reading to the customer or sending it again. Never tell it to the mechanic.', body: code ? `<p class="flow-code">${esc(code)}</p>` : '<p class="flow-muted">There is no open code. Press New code.</p>' }); },
+    // Opens WhatsApp with the code ready to send to the customer (a link the person taps; nothing is sent from the server). Makes a code first if there is none.
+    async sendDoorCode(lead) {
+      let code = await rpc('crm_door_code', { p_lead: lead.id });
+      if (!code) { const r = await rpc('crm_handover_code', { p_lead: lead.id, p_kind: 'start' }); code = r.code; deps.reload(); }
+      const text = `Your Mechanix Pro code for your booking is ${code}. Tell it to the mechanic only when they reach you and before the bike leaves. Please do not share it with anyone else.`;
+      dialog({ title: 'Send the customer code', intro: 'Opens WhatsApp with the message ready. Press send there.', body: `<p class="flow-code">${esc(code)}</p><div class="flow-row"><a class="flow-btn flow-primary" target="_blank" rel="noopener" href="https://wa.me/91${esc(String(lead.phone || '').replace(/\D/g, '').slice(-10))}?text=${encodeURIComponent(text)}">Open WhatsApp</a></div>` });
+    },
     async newDoorCode(lead) { const r = await rpc('crm_handover_code', { p_lead: lead.id, p_kind: 'start' }); dialog({ title: 'New customer code', intro: 'The old code no longer works. The customer’s tracking page shows the new one.', body: `<p class="flow-code">${esc(r.code)}</p>` }); deps.reload(); },
     markReady(lead) { return deliveryDialog(lead, 'ready'); },
     markDelivered(lead) { return deliveryDialog(lead, 'delivered'); },

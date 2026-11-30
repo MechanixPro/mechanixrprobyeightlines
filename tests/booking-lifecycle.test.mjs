@@ -39,7 +39,7 @@ const card = async (t, l = LEAD) => { const flow = await t.fl.load(l.id); return
 
 /* ---------- 1. status list ---------- */
 test('the Status list has exactly the twelve options, in order, with the client labels', () => {
-  assert.deepEqual(R.statusOptions('new').map((o) => o.label), ['New', 'Contacted', 'Quote sent', 'Advance link sent', 'Booked', 'Booked (visit scheduled)', 'Customer cancelled', 'Lost', 'Done', 'Vehicle ready for delivery', 'Vehicle delivered', 'Booking closed']);
+  assert.deepEqual(R.statusOptions('new').map((o) => o.label), ['New', 'Contacted', 'Quote sent', 'Advance link sent', 'Booked', 'Visit scheduled', 'Customer cancelled', 'Lost', 'Done', 'Vehicle ready for delivery', 'Vehicle delivered', 'Booking closed']);
   assert.deepEqual(R.statusOptions('new').map((o) => o.value), ['new', 'contacted', 'quoted', 'payment_sent', 'paid', 'scheduled', 'cancelled_customer', 'lost', 'completed', 'ready_for_delivery', 'delivered', 'closed']);
   const x = R.statusOptions('cancelled_company'); assert.equal(x.length, 13); assert.deepEqual(x[12], { value: 'cancelled_company', label: 'Cancelled by us', disabled: true });
 });

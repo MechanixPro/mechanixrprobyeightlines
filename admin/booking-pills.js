@@ -1,10 +1,10 @@
 // The Bookings list filter pills and the masked phone shown in list rows (new design, Stage 3). Pure strings, no page, no database.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // value = what S.status holds (the same values the old Status select used), label = words on the pill.
-export const PILLS = [['open', 'Open'], ['new', 'New'], ['contacted', 'Contacted'], ['quoted', 'Quote sent'], ['payment_sent', 'Advance link sent'], ['paid', 'Booked'], ['completed', 'Done'], ['cancelled', 'Cancelled'], ['lost', 'Lost'], ['overdue', 'Customer overdue'], ['junk', 'Junk'], ['all', 'All']];
+export const PILLS = [['paid', 'Booked'], ['completed', 'Done'], ['open', 'Open'], ['new', 'New'], ['contacted', 'Contacted'], ['quoted', 'Quote sent'], ['payment_sent', 'Advance link sent'], ['cancelled', 'Cancelled'], ['lost', 'Lost'], ['overdue', 'Customer overdue'], ['junk', 'Junk'], ['all', 'All']];
 
 /** counts: { value: number }. A pill whose count is 0 still shows, so the row does not jump around, except the two rare ones. */
-export function pillsHtml(counts = {}, active = 'open') {
+export function pillsHtml(counts = {}, active = 'paid') {
   const shown = PILLS.filter(([v]) => !['overdue', 'junk'].includes(v) || (counts[v] || 0) > 0 || v === active);
   return `<div class="pills" role="group" aria-label="Filter by status">${shown.map(([v, label]) => `<button type="button" class="pill-f${v === active ? ' is-on' : ''}" data-pill="${esc(v)}" aria-pressed="${v === active}">${esc(label)} <span class="pill-n">${Number(counts[v]) || 0}</span></button>`).join('')}</div>`;
 }
