@@ -46,9 +46,9 @@ export function jobAccount({ invoice, entries = [], mechanic = null, now = Date.
   const total = r2(invoice.total), service = r2(invoice.taxable), gst = r2(total - service);
   const collected = r2(byChannel.company_manual + byChannel.company_portal + byChannel.mechanic);
   const outstanding = r2(Math.max(0, total - collected - writtenOff)), credit = r2(Math.max(0, collected + writtenOff - total));
-  const garage = !invoice.mechanic_id && !mechanic && !!invoice.garage_id;   // a garage job with no mechanic: the garage is the partner (same split rules, no mechanic row to settle against)
+  const garage = !invoice.mechanic_id && !!invoice.garage_id && (!mechanic || mechanic.kind === 'garage');   // a garage job with no mechanic: the garage is the partner (same split rules, no mechanic row to settle against)
   const hasMech = !!(invoice.mechanic_id || mechanic || garage);
-  const pct = hasMech ? Math.min(100, Math.max(0, Math.round(Number(invoice.mechanic_id ? invoice.mechanic_rate : mechanic ? mechanic.payout_rate : invoice.garage_rate) || 0))) : 0;
+  const pct = hasMech ? Math.min(100, Math.max(0, Math.round(Number(invoice.mechanic_id ? invoice.mechanic_rate : (mechanic && mechanic.kind !== 'garage') ? mechanic.payout_rate : invoice.garage_rate) || 0))) : 0;
   const adjust = Number(invoice.commission_adjust) || 0, earningsTotal = r2(Math.min(service, Math.max(0, (service * pct) / 100 + adjust))), companyShareTotal = r2(service - earningsTotal);
   const denom = Math.max(total, collected);
   const fc = denom > 0 ? (byChannel.company_manual + byChannel.company_portal) / denom : 0, fm = denom > 0 ? byChannel.mechanic / denom : 0;
@@ -102,7 +102,8 @@ export function mechanicAccount({ mechanic, jobs, entries = [], now = Date.now()
     mechanic, jobs: ja.length, serviceSales: sum('service'), directCollected: r2(ja.reduce((t, a) => t + a.byChannel.mechanic, 0)), earnings: r2(ja.reduce((t, a) => t + a.payoutObligation + a.inHand, 0)),
     remitTotalDue, remitted, remitRemaining, remitCredit: r2(Math.max(0, remitted - remitTotalDue)),
     payoutTotalDue, paidOut, payoutRemaining, payoutCredit: r2(Math.max(0, paidOut - payoutTotalDue)),
-    net, netLabel: settled ? 'Settled' : net < 0 ? 'Mechanic owes Mechanix Pro' : net > 0 ? 'Mechanix Pro owes mechanic' : 'Both sides owe the same, net nil',
+    kind: mechanic && mechanic.kind === 'garage' ? 'garage' : 'mechanic',
+    net, netLabel: settled ? 'Settled' : net < 0 ? (mechanic && mechanic.kind === 'garage' ? 'Garage' : 'Mechanic') + ' owes Mechanix Pro' : net > 0 ? 'Mechanix Pro owes ' + (mechanic && mechanic.kind === 'garage' ? 'garage' : 'mechanic') : 'Both sides owe the same, net nil',
     status: settled ? 'Settled' : net < 0 ? 'Mechanic Remittance Due' : 'Mechanic Payout Due', jobAccounts: ja.map(({ __invoice, __entries, __mechanic, ...rest }) => rest),
   };
 }
@@ -120,7 +121,7 @@ export function summaryCards(accounts, entries = []) {
   let owe = 0, pending = 0;
   for (const [k, list] of byMech) {
     if (k === 'none') continue;
-    const mine = entries.filter((e) => e.mechanic_id === k);
+    const mine = entries.filter((e) => e.mechanic_id === k || e.garage_id === k);
     const full = list.map((a) => { const x = { ...a }; x.__invoice = { lead_id: a.lead_id, ref: a.ref, number: a.number, issued_at: a.issuedAt, customer_name: a.customer, has_gst: a.hasGst, gst_rate: a.gstRate, total: a.total, taxable: a.service, mechanic_id: a.mechanicId, mechanic_rate: a.mechanicPct, mechanic_name: a.mechanicName }; x.__entries = a.entries; x.__mechanic = null; return x; });
     const s = settle(full, mine, Date.now());
     const ro = r2(s.jobs.reduce((t, a) => t + a.remitObligation, 0)), po = r2(s.jobs.reduce((t, a) => t + a.payoutObligation, 0));

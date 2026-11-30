@@ -20,11 +20,18 @@ export function garageFromForm(v, id) {
     open_time: String(v.open_time || '').trim(), close_time: String(v.close_time || '').trim(), bays: Number(v.bays) || null, notes: String(v.notes || '').trim() } };
 }
 
-export function listHtml(rows, gone) {
+/** One line of figures per garage, the same ones a mechanic row shows: jobs, earnings, the split and what is owed. info = { open, done, rate, custom, earned, owes, weowe }. */
+export function partnerLine(i) {
+  if (!i) return '';
+  const r = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return `<span class="kv-sub">${i.open} open · ${i.done} done · Earned ${r(i.earned)} · Garage ${i.rate}% · Company ${100 - i.rate}%${i.custom ? '' : ' (standard rate)'}${i.owes > 0.005 ? ' · Owes us ' + r(i.owes) : ''}${i.weowe > 0.005 ? ' · We owe ' + r(i.weowe) : ''}</span><span class="splitbar" role="img" aria-label="Garage ${i.rate} percent, company ${100 - i.rate} percent"><i style="width:${i.rate}%"></i></span>`;
+}
+
+export function listHtml(rows, gone, extra) {
   const list = (rows || []);
   const body = list.length ? `<ul class="kv-list">${list.map((g) => `<li class="kv-row"><div class="kv-open"><span class="kv-name">${esc(g.name)}</span>
-      <span class="kv-sub">${esc(g.code || '')} · ${esc(g.owner_name || 'No owner name')} · ${esc(g.mobile || '')} · ${esc(g.pincode || '')} · ${esc(STAGE[g.status] || g.status || '')}</span></div>
-      <div class="kv-big-row"><button type="button" class="btn btn-ghost" data-edit="${esc(g.id)}">Edit</button><button type="button" class="btn btn-ghost" data-agree="${esc(g.id)}">Agreement</button><button type="button" class="btn btn-ghost" data-hist="${esc(g.id)}">History</button><button type="button" class="btn btn-ghost" data-pts="${esc(g.id)}" data-name="${esc(g.name)}">Points</button><button type="button" class="btn danger" data-del="${esc(g.id)}" data-name="${esc(g.name)}">Delete</button></div></li>`).join('')}</ul>`
+      <span class="kv-sub">${esc(g.code || '')} · ${esc(g.owner_name || 'No owner name')} · ${esc(g.mobile || '')} · ${esc(g.pincode || '')} · ${esc(STAGE[g.status] || g.status || '')}</span>${partnerLine(extra && extra(g))}</div>
+      <div class="kv-big-row"><button type="button" class="btn btn-ghost" data-edit="${esc(g.id)}">Edit</button><button type="button" class="btn btn-ghost" data-agree="${esc(g.id)}">Agreement</button><button type="button" class="btn btn-ghost" data-hist="${esc(g.id)}">History</button><button type="button" class="btn btn-ghost" data-split="${esc(g.id)}" data-name="${esc(g.name)}">Revenue split</button><button type="button" class="btn btn-ghost" data-ledger="${esc(g.id)}">Ledger</button><button type="button" class="btn btn-ghost" data-pts="${esc(g.id)}" data-name="${esc(g.name)}">Points</button><button type="button" class="btn danger" data-del="${esc(g.id)}" data-name="${esc(g.name)}">Delete</button></div></li>`).join('')}</ul>`
     : emptyState({ title: 'No garages yet.', text: 'Tap Add garage to enter one by hand.' });
   const back = (gone || []).length ? `<details class="gv-gone"><summary>Deleted garages (${gone.length})</summary><ul class="kv-list">${gone.map((g) => `<li class="kv-row"><div class="kv-open"><span class="kv-name">${esc(g.name)}</span><span class="kv-sub">${esc(g.code || '')} · ${esc(g.mobile || '')}</span></div><button type="button" class="btn btn-ghost" data-restore="${esc(g.id)}">Bring back</button></li>`).join('')}</ul></details>` : '';
   return `<div class="kv-tabs"><button type="button" class="btn primary" data-add>Add garage</button><button type="button" class="btn btn-ghost" data-terms>Agreement terms</button><button type="button" class="btn btn-ghost" data-qrmake>Make spare QR codes</button></div>${body}${back}`;
@@ -43,13 +50,13 @@ const formBody = (g = {}) => {
 const readForm = (f) => ({ ...Object.fromEntries(['name', 'owner_name', 'mobile', 'address', 'landmark', 'pincode', 'lat', 'lng', 'open_days', 'open_time', 'close_time', 'bays', 'notes'].map((k) => [k, f.querySelector(`[name=${k}]`).value])),
   categories: [...f.querySelectorAll('[name=categories]:checked')].map((x) => x.value) });
 
-export function createGaragesView({ rpc, dialog, toast, openBooking }) {
-  let root = null;
+export function createGaragesView({ rpc, dialog, toast, openBooking, extra, refresh, openLedger }) {
+  let root = null, rowsCache = [];
   const terms = createAgreementTerms({ rpc, dialog, toast });
   const msg = (e) => String((e && e.message) || e || 'Something went wrong. Try again.');
   async function load() {
     root.innerHTML = skeleton(3, 'Loading garages');
-    try { const [rows, gone] = await Promise.all([rpc('admin_garage_list'), rpc('admin_garage_deleted_list').catch(() => [])]); root.innerHTML = listHtml(rows || [], gone || []); }
+    try { const [rows, gone] = await Promise.all([rpc('admin_garage_list'), rpc('admin_garage_deleted_list').catch(() => [])]); rowsCache = rows || []; root.innerHTML = listHtml(rows || [], gone || [], extra); }
     catch (e) { root.innerHTML = errorState({ title: 'Garages could not load.', detail: msg(e) }); root.querySelector('[data-retry]')?.addEventListener('click', load); }
   }
   async function save(f, id, close) {
@@ -116,6 +123,19 @@ export function createGaragesView({ rpc, dialog, toast, openBooking }) {
         } });
     } catch (e) { toast(msg(e), true); }
   }
+  // The garage's own revenue split: its share of the service amount before GST. Empty means the standard garage rate. Saved with the audit log.
+  async function split(id, name) {
+    const g = (rowsCache || []).find((x) => x.id === id) || {}, info = extra ? extra({ id, payout_rate: g.payout_rate }) : null, cur = g.payout_rate > 0 ? g.payout_rate : '';
+    dialog({ title: 'Revenue split: ' + esc(name), intro: 'The garage gets this share of the service amount before GST. The rest is the company\'s. GST is never part of either share. Empty uses the standard garage rate' + (info ? ' (' + info.rate + '%).' : '.') + ' A single job can still be changed from its own Commission card.',
+      body: `<label class="flow-label" for="gs-r">Garage share (%)</label><input id="gs-r" name="rate" inputmode="numeric" maxlength="3" value="${esc(cur)}" placeholder="Standard rate" autocomplete="off"><p class="flow-muted" id="gs-s"></p>`,
+      submit: 'Save', onOpen: (f) => { const show = () => { const n = parseInt(f.rate.value, 10), sp = f.querySelector('#gs-s'); if (sp) sp.textContent = Number.isFinite(n) && n >= 0 && n <= 100 ? `On a ₹1,000 job: the garage gets ₹${(10 * n).toLocaleString('en-IN')} and the company keeps ₹${(10 * (100 - n)).toLocaleString('en-IN')} (before GST).` : ''; }; f.rate.addEventListener('input', show); show(); },
+      onSubmit: async (f, d) => {
+        const raw = String(f.rate.value).trim(), n = raw === '' ? null : parseInt(raw, 10);
+        if (n !== null && !(n >= 1 && n <= 100)) throw new Error('Enter a share from 1 to 100, or leave it empty for the standard rate.');
+        await rpc('admin_garage_rate_set', { p_id: id, p_rate: n }); d.close(); toast(n === null ? 'The standard garage rate applies.' : 'Saved. The garage gets ' + n + '% of the service amount.');
+        if (refresh) await refresh(); load();
+      } });
+  }
   function qrMake() {
     dialog({ title: 'Make spare QR codes', intro: 'Each code works once. It is a link the garage opens with the phone camera. Print the code under the QR too. Points are paid with the garage payout, so set them with care. 0 points means the scan earns nothing.',
       body: `<label class="flow-label" for="qm-c">How many codes (1 to 500)</label><input id="qm-c" name="count" inputmode="numeric" maxlength="3" value="10" autocomplete="off"><label class="flow-label" for="qm-p">Points per scan (1 point = Rs 1)</label><input id="qm-p" name="points" inputmode="numeric" maxlength="4" value="0" autocomplete="off"><label class="flow-label" for="qm-t">Part name (optional)</label><input id="qm-t" name="part" maxlength="80" autocomplete="off">`,
@@ -135,6 +155,8 @@ export function createGaragesView({ rpc, dialog, toast, openBooking }) {
       if (t.dataset.edit) return edit(t.dataset.edit);
       if (t.dataset.agree) return agreement(t.dataset.agree);
       if (t.dataset.hist) return history(t.dataset.hist);
+      if (t.dataset.split) return split(t.dataset.split, t.dataset.name || 'this garage');
+      if (t.dataset.ledger) { if (openLedger) openLedger(t.dataset.ledger); return; }
       if (t.dataset.pts) return points(t.dataset.pts, t.dataset.name || 'this garage');
       if (t.hasAttribute('data-qrmake')) return qrMake();
       if (t.hasAttribute('data-terms')) return terms.open();

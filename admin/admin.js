@@ -222,9 +222,10 @@ async function loadGarageState() {
     const [open, pick] = await Promise.all([adminRpc('admin_garage_job_map').catch(() => adminRpc('admin_garage_open_jobs')), adminRpc('crm_garage_picker')]);
     const by = new Map((open || []).map((r) => [r.lead_id, r]));
     S.garagePick = (pick || []).filter((g) => g.status !== 'paused');
+    try { S.garageList = (await adminRpc('admin_garage_partners')) || []; } catch { S.garageList = S.garageList || []; }   // details, rate and phone of every garage (any admin)
     try { const own = new Map(((await adminRpc('admin_lead_owners')) || []).map((r) => [r.lead_id, r.owner_name])); [S.leads, S.junkLeads || []].forEach((rows) => rows.forEach((l) => { l.owner_name = own.get(l.id) || null; })); } catch { /* function not installed yet: cards simply show no owner */ }
     [S.leads, S.junkLeads || []].forEach((rows) => rows.forEach((l) => { const r = by.get(l.id); l.garage_id = r ? r.garage_id : null; l.garage_name = r ? r.garage : null; }));
-    try { const ids = [...new Set([...by.values()].map((r) => r.garage_id).filter(Boolean))]; if (ids.length) { const { data: gm } = await sb.rpc('admin_garage_phones', { p_ids: ids }); const mob = new Map((gm || []).map((g) => [g.id, g.mobile])); S.leads.forEach((l) => { l.garage_mobile = l.garage_id ? (mob.get(l.garage_id) || null) : null; }); } } catch { /* the share button then says there is no number */ }
+    try { const mob = new Map((S.garageList || []).map((g) => [g.id, g.mobile])); const ids = [...new Set([...by.values()].map((r) => r.garage_id).filter((id) => id && !mob.has(id)))]; if (ids.length) { const { data: gm } = await sb.rpc('admin_garage_phones', { p_ids: ids }); (gm || []).forEach((g) => mob.set(g.id, g.mobile)); } S.leads.forEach((l) => { l.garage_mobile = l.garage_id ? (mob.get(l.garage_id) || null) : null; }); } catch { /* the share button then says there is no number */ }
   } catch (e) { console.error('garage state', e); }
 }
 async function loadInvoices() {
@@ -661,9 +662,9 @@ function renderList() {
 
 /* ---------- commission: one simple rule per job ---------- */
 const defaults = () => ({ doorstep_pct: S.settings.doorstep_pct, garage_pct: S.settings.garage_pct });
-function jobRate(l) { return effectiveRate({ lead: l, mechanic: S.mechanics.find((x) => x.id === l.mechanic_id) || null, settings: defaults() }); }
+function jobRate(l) { return effectiveRate({ lead: l, mechanic: S.mechanics.find((x) => x.id === l.mechanic_id) || null, settings: defaults(), garage: (S.garageList || []).find((g) => g.id === l.garage_id) || null }); }
 function mechFor(l) { const m = S.mechanics.find((x) => x.id === l.mechanic_id) || null; return m ? { ...m, payout_rate: jobRate(l).pct } : null; }
-const SRC = { job: 'set on this job', mechanic: "this mechanic's usual rate", default: 'the standard rate', 'garage default': 'the in-garage rate' };
+const SRC = { job: 'set on this job', mechanic: "this mechanic's usual rate", default: 'the standard rate', 'garage default': 'the in-garage rate', 'garage rate': "this garage's usual rate" };
 const isoDay = (d) => (d ? new Date(new Date(d).getTime() + 330 * 60000).toISOString().slice(0, 10) : '');
 function jobFacts(l) {
   const a = salesModel().accounts.find((x) => x.lead_id === l.id);
@@ -994,7 +995,14 @@ async function openBookingFromHistory({ ref, leadId, back }) {
     if (panel && back) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost btn-sm'; b.id = 'sheetBack'; b.textContent = '← Back to garage history'; b.addEventListener('click', () => closeSheet()); panel.prepend(b); }
   } catch (e) { toast('Could not open the booking: ' + ((e && e.message) || e), true); }
 }
-const garagesView = createGaragesView({ rpc: adminRpc, dialog: (o) => flow.dialog(o), toast, openBooking: openBookingFromHistory });
+let smMemo = null, smAt = 0;
+const smNow = () => { if (!smMemo || Date.now() - smAt > 400) { smMemo = salesModel(); smAt = Date.now(); } return smMemo; };   // one pass for a whole list of garages
+function garageInfo(g) {   // the figures a mechanic row shows, for a garage: jobs, earnings, the split and what is owed
+  const acct = smNow().mechAccts.find((a) => a.mechanic.id === g.id), jobs = S.leads.filter((l) => l.garage_id === g.id && !l.mechanic_id), full = (S.garageList || []).find((x) => x.id === g.id) || g;
+  const custom = Number(full.payout_rate) > 0, rate = custom ? Number(full.payout_rate) : Math.round(Number(S.settings.garage_pct) || 30);
+  return { open: jobs.filter((l) => ['paid', 'scheduled'].includes(l.status)).length, done: jobs.filter((l) => l.status === 'completed').length, rate, custom, earned: acct ? acct.earnings : 0, owes: acct ? acct.remitRemaining : 0, weowe: acct ? acct.payoutRemaining : 0 };
+}
+const garagesView = createGaragesView({ rpc: adminRpc, dialog: (o) => flow.dialog(o), toast, openBooking: openBookingFromHistory, extra: garageInfo, refresh: async () => { await loadGarageState(); }, openLedger: (id) => { S.tab = 'mechledger'; S.mlOpen = id; syncNav(); render(); } });
 const kycView = createKycView({ rpc: adminRpc, invoke: async (fn, body) => { const { data, error } = await sb.functions.invoke(fn, { body }); if (error) { let m = null; try { m = (await error.context.json()).error; } catch (x) { /* no body */ } throw new Error(m || error.message); } if (data && data.error) throw new Error(data.error); return data; }, dialog: (o) => flow.dialog(o), toast });
 const flow = createFlow({
   quoteDoc: createQuoteDoc({ rpc: adminRpc, toast, loadCompany }),
@@ -1174,7 +1182,8 @@ const ACT = {
     const mid = btn.getAttribute('data-id'), kind = btn.getAttribute('data-kind'), v = (id) => ($('#' + id + '-' + mid + '-' + kind)?.value ?? '');
     const r = buildEntry(kind, { amount: v('ml-amount'), method: v('ml-method'), reference: v('ml-ref'), on: v('ml-on'), mechanic: mid }, { today: todayIST() });
     if (!r.ok) return toast(r.error);
-    const m = S.mechanics.find((x) => x.id === mid);
+    const gar = (S.garageList || []).find((x) => x.id === mid), m = gar || S.mechanics.find((x) => x.id === mid);
+    if (gar) { r.entry.garage_id = mid; r.entry.mechanic_id = null; }   // a garage's payment or payout is recorded against the garage
     if (!confirm(`${kind === 'remittance' ? (m?.name || 'The mechanic') + ' paid the company' : 'The company paid ' + (m?.name || 'the mechanic')}: ${rupee2(r.entry.amount)}? This cannot be edited later, only cancelled with a reason.`)) return;
     const { error } = await sb.from('ledger_entries').insert({ ...r.entry, created_by: S.me.user_id });
     if (error) return toast('Could not save: ' + error.message);
@@ -2392,12 +2401,18 @@ function salesModel() {
     if (S.invoicesAll.some((r) => r.lead_id === l.id && r.voided_at) && !S.invoices.some((r) => r.lead_id === l.id) && !entries.length && !(l.paid_amount > 0)) continue;
     let invoice = null; try { invoice = invoiceFor(l); } catch (e) { console.error('invoiceFor', l.ref, e); }
     if (!invoice) continue;
-    const k = invoice.mechanic_id || 'none'; if (!by.has(k)) by.set(k, []); by.get(k).push({ invoice, entries });
+    const k = invoice.mechanic_id || (invoice.garage_id ? 'garage-' + invoice.garage_id : 'none'); if (!by.has(k)) by.set(k, []); by.get(k).push({ invoice, entries });
   }
   const accounts = [], mechAccts = [];
   for (const [k, jobs] of by) {
     if (k === 'none') {   // no mechanic: a garage job settles against its own remittance and payout entries (they name the booking), a plain job has none
       accounts.push(...jobs.map((j) => jobAccountOwn(j)));
+      continue;
+    }
+    if (k.startsWith('garage-')) {   // a garage is a partner with its own ledger, the same as a mechanic
+      const gid = k.slice(7), g = (S.garageList || []).find((x) => x.id === gid) || {}, gm = { id: gid, kind: 'garage', name: g.name || jobs[0].invoice.garage_name || 'Garage', phone: g.mobile || null, area: g.pincode || '', payout_rate: jobs[0].invoice.garage_rate };
+      const gacct = mechanicAccount({ mechanic: gm, jobs, entries: S.ledger.filter((e) => e.garage_id === gid) });
+      mechAccts.push(gacct); accounts.push(...gacct.jobAccounts);
       continue;
     }
     const m = S.mechanics.find((x) => x.id === k) || { id: k, name: jobs[0].invoice.mechanic_name, payout_rate: jobs[0].invoice.mechanic_rate };
@@ -2500,18 +2515,18 @@ function mlJobsTable(jobs) {
 function mechledger() {
   const m = salesModel(), list = m.mechAccts.sort((a, b) => (b.remitRemaining + b.payoutRemaining) - (a.remitRemaining + a.payoutRemaining));
   const card = (a) => {
-    const id = a.mechanic.id, open = S.mlOpen === id, entries = S.ledger.filter((e) => e.mechanic_id === id && ['remittance', 'payout', 'reversal'].includes(e.entry_type)).sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
+    const id = a.mechanic.id, open = S.mlOpen === id, entries = S.ledger.filter((e) => (e.mechanic_id === id || e.garage_id === id) && ['remittance', 'payout', 'reversal'].includes(e.entry_type)).sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
     const f = (kind, label) => `<div class="card" style="margin-top:10px"><b>${label}</b><label class="label" for="ml-amount-${id}-${kind}">Amount (₹)</label><input id="ml-amount-${id}-${kind}" inputmode="decimal" maxlength="10"><label class="label" for="ml-method-${id}-${kind}">How</label><input id="ml-method-${id}-${kind}" maxlength="40" placeholder="UPI, cash, bank transfer"><label class="label" for="ml-ref-${id}-${kind}">Reference (optional)</label><input id="ml-ref-${id}-${kind}" maxlength="80"><label class="label" for="ml-on-${id}-${kind}">Date</label><input id="ml-on-${id}-${kind}" type="date" max="${todayIST()}" value="${todayIST()}"><button class="btn btn-primary btn-sm" style="margin-top:10px" type="button" data-act="mlSave" data-id="${id}" data-kind="${kind}">Save</button></div>`;
     const jobs = a.jobAccounts.sort((x, y) => new Date(y.issuedAt) - new Date(x.issuedAt));
-    return `<div class="card" style="margin-top:12px"><button class="row" type="button" data-act="mlOpen" data-id="${id}" style="border-radius:12px;width:100%"><span><b>${esc(a.mechanic.name)}</b><br><span class="meta">${a.mechanic.phone ? '+91 ' + esc(a.mechanic.phone) + ' · ' : ''}${a.mechanic.area ? esc(a.mechanic.area) + ' · ' : ''}${a.jobs} job${a.jobs === 1 ? '' : 's'} · ${a.mechanic.payout_rate || 0}% of the service amount</span></span><span>${statusPill(a.status)}</span><span><b>${a.net === 0 ? '' : rupee2(Math.abs(a.net))}</b><br><span class="meta">${esc(a.netLabel)}</span></span></button>
+    return `<div class="card" style="margin-top:12px"><button class="row" type="button" data-act="mlOpen" data-id="${id}" style="border-radius:12px;width:100%"><span><b>${esc(a.mechanic.name)}</b>${a.kind === 'garage' ? ' <span class="pill p-info">Garage</span>' : ''}<br><span class="meta">${a.mechanic.phone ? '+91 ' + esc(a.mechanic.phone) + ' · ' : ''}${a.mechanic.area ? esc(a.mechanic.area) + ' · ' : ''}${a.jobs} job${a.jobs === 1 ? '' : 's'} · ${a.mechanic.payout_rate || 0}% of the service amount</span></span><span>${statusPill(a.status)}</span><span><b>${a.net === 0 ? '' : rupee2(Math.abs(a.net))}</b><br><span class="meta">${esc(a.netLabel)}</span></span></button>
     <div class="kpis" style="margin-top:10px"><div class="kpi"><b>${rupee2(a.serviceSales)}</b><span>Service sales</span></div><div class="kpi"><b>${rupee2(a.directCollected)}</b><span>Collected directly</span></div><div class="kpi"><b>${rupee2(a.earnings)}</b><span>Earnings</span></div><div class="kpi"><b>${rupee2(a.remitRemaining)}</b><span>Owes the company</span></div><div class="kpi"><b>${rupee2(a.payoutRemaining)}</b><span>Company owes</span></div><div class="kpi"><b>${rupee2(a.remitted)}</b><span>Paid to the company</span></div><div class="kpi"><b>${rupee2(a.paidOut)}</b><span>Paid out to the mechanic</span></div></div>
-    ${(() => { const mm = S.mechanics.find((x) => x.id === id); if (!mm || !mm.phone) return ''; const jobsS = [...a.jobAccounts].sort((x, y) => new Date(y.issuedAt) - new Date(x.issuedAt)); const t = statementShareText({ mechanicName: mm.name, rows: jobsS.map((j) => ({ ref: j.ref, date: new Date(j.issuedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }), place: j.jobPlace, earnings: j.earningsTotal })), totals: { earnings: a.earnings, remitDue: a.remitRemaining, payoutDue: a.payoutRemaining, net: a.net, netLabel: a.netLabel } }); return `<p style="margin:10px 0 0"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${esc(waLink(mm.phone, t))}">Share statement on WhatsApp</a></p>`; })()}
+    ${(() => { const mm = a.kind === 'garage' ? a.mechanic : S.mechanics.find((x) => x.id === id); if (!mm || !mm.phone) return ''; const jobsS = [...a.jobAccounts].sort((x, y) => new Date(y.issuedAt) - new Date(x.issuedAt)); const t = statementShareText({ mechanicName: mm.name, rows: jobsS.map((j) => ({ ref: j.ref, date: new Date(j.issuedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }), place: j.jobPlace, earnings: j.earningsTotal })), totals: { earnings: a.earnings, remitDue: a.remitRemaining, payoutDue: a.payoutRemaining, net: a.net, netLabel: a.netLabel } }); return `<p style="margin:10px 0 0"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${esc(waLink(mm.phone, t))}">Share statement on WhatsApp</a></p>`; })()}
     ${open ? `<h3 style="margin:14px 0 6px">Jobs</h3>${mlJobsTable(jobs)}
     <h3 style="margin:14px 0 6px">Settlements</h3>${entryRows(entries)}<div class="fin-grid">${f('remittance', esc(a.mechanic.name) + ' paid the company')}${f('payout', 'The company paid ' + esc(a.mechanic.name))}</div>` : '<p class="tiny muted" style="margin:8px 0 0">Tap to see the jobs and record a settlement.</p>'}</div>`;
   };
   const totOwe = list.reduce((t, a) => t + a.remitRemaining, 0), totDue = list.reduce((t, a) => t + a.payoutRemaining, 0), totNet = totDue - totOwe;
-  const totals = `<div class="kpis" aria-label="Total outstanding across all mechanics"><div class="kpi"><b>${rupee2(totOwe + totDue)}</b><span>Total outstanding (both ways)</span></div><div class="kpi"><b>${rupee2(totOwe)}</b><span>Mechanics owe the company</span></div><div class="kpi"><b>${rupee2(totDue)}</b><span>Company owes mechanics</span></div><div class="kpi"><b>${rupee2(Math.abs(totNet))}</b><span>${totNet > 0 ? 'Net: the company owes' : totNet < 0 ? 'Net: mechanics owe the company' : 'Net: settled'}</span></div></div>`;
-  return `<h1>Mechanic ledgers</h1><p class="muted">What each mechanic owes the company, what the company owes them, and the net of the two. The two balances are never mixed.</p>${totals}${list.map(card).join('') || '<p class="muted">No mechanic jobs yet.</p>'}`;
+  const totals = `<div class="kpis" aria-label="Total outstanding across all partners"><div class="kpi"><b>${rupee2(totOwe + totDue)}</b><span>Total outstanding (both ways)</span></div><div class="kpi"><b>${rupee2(totOwe)}</b><span>Partners owe the company</span></div><div class="kpi"><b>${rupee2(totDue)}</b><span>Company owes partners</span></div><div class="kpi"><b>${rupee2(Math.abs(totNet))}</b><span>${totNet > 0 ? 'Net: the company owes' : totNet < 0 ? 'Net: mechanics owe the company' : 'Net: settled'}</span></div></div>`;
+  return `<h1>Partner ledgers</h1><p class="muted">Mechanics and garages in one place: what each partner owes the company, what the company owes them, and the net of the two. The two balances are never mixed.</p>${totals}${list.map(card).join('') || '<p class="muted">No mechanic jobs yet.</p>'}`;
 }
 /* ---------- customer bookings: everything one customer has booked, billed and paid ---------- */
 /* "Customer bookings" is now the same screen as Customers (kept as a tab id so bookmarks and links still work). */

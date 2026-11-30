@@ -12,9 +12,10 @@ export const DEFAULT_PCT = 30;
 const rupee = (n) => '₹' + r2(n).toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(r2(n)) ? 0 : 2, maximumFractionDigits: 2 });
 const signed = (n) => (n < 0 ? '−' : '+') + rupee(Math.abs(n));
 
-export function effectiveRate({ lead = {}, mechanic = null, settings = {} } = {}) {
+export function effectiveRate({ lead = {}, mechanic = null, settings = {}, garage = null } = {}) {
   const place = lead.job_place === 'garage' ? 'garage' : 'doorstep';
   if (lead.commission_pct !== null && lead.commission_pct !== undefined && lead.commission_pct !== '' && Number.isFinite(Number(lead.commission_pct))) return { place, pct: clampPct(lead.commission_pct), source: 'job' };
+  if (place === 'garage' && garage && Number(garage.payout_rate) > 0) return { place, pct: clampPct(garage.payout_rate), source: 'garage rate' };   // this garage's own usual rate, set in Partners
   if (place === 'garage') return { place, pct: clampPct(settings.garage_pct ?? DEFAULT_PCT), source: 'garage default' };
   if (mechanic && Number(mechanic.payout_rate) > 0) return { place, pct: clampPct(mechanic.payout_rate), source: 'mechanic' };
   return { place, pct: clampPct(settings.doorstep_pct ?? DEFAULT_PCT), source: 'default' };
