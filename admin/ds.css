@@ -468,3 +468,53 @@ h1 .count{vertical-align:middle;margin-left:var(--s2)}
 .mx-card3__a{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}
 
 .facts span{display:block}
+
+/* ---------- 18. soft canvas skin (Crew and Admin). Look taken from the client's reference video: grey canvas, white 20px cards with no hard borders, big sans numbers,
+   pastel summary tiles, a dark pill nav with the ember accent. Values only: no markup depends on it. Section 1 is untouched (the phone apps mirror it). ---------- */
+:root{
+  --bg:#ECEEF2;--surface2:#F4F5F8;--surface3:#E4E7EE;--border:#E4E7EE;
+  --radius:20px;--radius-field:12px;--radius-sheet:28px;
+  --shadow-sm:0 1px 2px rgba(20,41,90,.04),0 8px 24px rgba(20,41,90,.06);
+  --tint-peach:#FBE6D4;--tint-blue:#DDEBF8;--tint-yellow:#F6EDC9;--tint-green:#DDF0E2;--tint-ink:#14295A;
+}
+body{background:var(--bg)}
+#view h1,.mx-page-head h1,.view-head h1{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+#view>h1+p,.mx-page-head p,.view-head p{font-size:var(--fs-3)}
+.card,.mx-card,.list,.table-wrap,.split-card,.bcard,.lead-card,.cq-row,.kpi,.stat,.mx-kpi{border-color:transparent}
+.card,.mx-card{padding:var(--s5)}
+.card>h3:first-child,.card>h2:first-child{font-size:18px;font-weight:800;letter-spacing:-.01em}
+/* summary tiles: pastel, a big sans number, a plain-sentence label (not tiny capitals) */
+.kpi,.stat,.mx-kpi{min-height:104px;padding:18px 20px;gap:6px;background:var(--surface)}
+.kpi b,.stat b,.mx-kpi b{font:700 30px/1.1 var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--tint-ink)}
+.kpi span,.stat span,.mx-kpi span{font-size:var(--fs-3);font-weight:600;letter-spacing:0;text-transform:none;color:var(--text2)}
+.kpis>:nth-child(4n+1),.stat-row>:nth-child(4n+1),.kpis>.kpi.kpi-btn:nth-child(4n+1){background:var(--tint-peach)}
+.kpis>:nth-child(4n+2),.stat-row>:nth-child(4n+2),.kpis>.kpi.kpi-btn:nth-child(4n+2){background:var(--tint-blue)}
+.kpis>:nth-child(4n+3),.stat-row>:nth-child(4n+3){background:var(--tint-yellow)}
+.kpis>:nth-child(4n+4),.stat-row>:nth-child(4n+4){background:var(--tint-green)}
+button.stat.clickable:hover,button.kpi:hover{filter:brightness(.97)}
+.stat.bad b,.kpi.bad b{color:var(--bad-text)}.stat.good b,.kpi.good b{color:var(--good-text)}
+/* tables */
+.table-wrap{overflow:hidden}
+th{background:var(--surface2)}
+/* fields and dialogs */
+input:not([type=checkbox]):not([type=radio]),select,textarea{border-color:var(--border)}
+.dialog,.mx-dialog,dialog{border-radius:var(--radius-sheet)}
+/* left menu: a floating white card; the open item is a dark navy pill with white text; sub items are ember-tinted pills */
+.side{background:transparent;border-right:0}
+.side nav{background:var(--surface);margin:var(--s3);padding:var(--s3);border-radius:var(--radius-sheet);box-shadow:var(--shadow-sm)}
+.side nav button{border-left:0;border-radius:var(--radius-pill);padding:0 var(--s4)}
+.side .grp>button[data-group][aria-current=page]{background:var(--navy);color:var(--on-navy)}
+.side .grp>button[data-group][aria-current=page]::after{border-color:var(--on-navy)}
+.side nav button[aria-current=page]{background:var(--accent-bg);color:var(--accent-text)}
+.side .grp .sub{padding-left:var(--s3)}
+@media(min-width:900px){.side{height:calc(100vh - var(--top-h,56px));padding-bottom:var(--s4)}}
+/* top bar: keep the brand navy, round its lower edge */
+.top{border-radius:0 0 var(--radius-sheet) var(--radius-sheet)}
+/* phone bottom bar: a floating dark pill, the open item in ember */
+@media(max-width:899px){
+  .bottombar{left:var(--s3);right:var(--s3);bottom:calc(var(--s2) + var(--sab));height:var(--tab-h);padding-bottom:0;border:0;border-radius:var(--radius-pill);background:var(--navy);box-shadow:var(--shadow-lg);overflow:hidden}
+  .bottombar button{color:var(--on-navy);border-top:0}
+  .bottombar button[aria-current=page]{background:var(--accent);color:var(--on-accent)}
+  .bottombar button:last-child{border-left:0}
+  .body{padding-bottom:calc(var(--tab-h) + var(--s5) + var(--sab) + var(--s4))}
+}
