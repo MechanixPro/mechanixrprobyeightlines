@@ -136,3 +136,16 @@ test('a manual commission adjustment moves money between earnings and company sh
   const c = jobAccount({ invoice: { ...base, commission_adjust: 5000 }, entries: pay });
   assert.equal(c.earningsTotal, 1000);
 });
+
+test('GARAGE job collected by the garage: it keeps its earnings, remits the rest incl. GST, and is marked as a garage partner', () => {
+  const g = inv({ mechanic_id: null, garage_id: 'G1', garage_name: 'Sri Garage', garage_rate: 40 });
+  const a = jobAccount({ invoice: g, entries: [pay(1180, 'mechanic', { mechanic_id: null })], now: NOW });
+  assert.equal(a.partnerKind, 'garage'); assert.equal(a.mechanicId, null); assert.equal(a.mechanicName, 'Sri Garage');
+  assert.equal(a.earningsTotal, 400); assert.equal(a.inHand, 400); assert.equal(a.remitObligation, 780); assert.equal(a.payoutObligation, 0);
+  assert.equal(a.byChannel.mechanic, 1180); assert.deepEqual(a.statusLabels, ['Fully Paid', 'Mechanic Remittance Due']);
+});
+test('GARAGE job collected by the company: company owes the garage its share', () => {
+  const g = inv({ mechanic_id: null, garage_id: 'G1', garage_name: 'Sri Garage', garage_rate: 40 });
+  const a = jobAccount({ invoice: g, entries: [pay(1180, 'company_manual')], now: NOW });
+  assert.equal(a.payoutObligation, 400); assert.equal(a.remitObligation, 0);
+});

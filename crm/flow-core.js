@@ -172,7 +172,7 @@ export function createFlow(deps) {
       if (g.notes) h += `<p class="flow-muted">Note: ${esc(g.notes)}</p>`;
     } else if (info.outside) h += `<p data-assigned><b>${esc(info.outside)}</b> ${chip('Outside partner', 'info')}</p>`;
     else h += '<p class="flow-muted" data-assigned>Not assigned yet.</p>';
-    h += `<div class="flow-row"><button class="flow-btn${has ? '' : ' flow-primary'}" type="button" data-flow="garageAssign"${g ? ` data-move="${esc(g.id)}"` : ''}${has ? ' data-re="1"' : ''}>${has ? 'Reassign' : 'Assign'}</button></div>`;
+    h += `<div class="flow-row"><button class="flow-btn${has ? '' : ' flow-primary'}" type="button" data-flow="garageAssign"${g ? ` data-move="${esc(g.id)}"` : ''}${has ? ' data-re="1"' : ''}>${has ? 'Reassign' : 'Assign'}</button>${has && !(g && ['in_work', 'ready'].includes(g.status)) ? '<button class="flow-btn" type="button" data-flow="garageUnassign">Remove partner</button>' : ''}</div>`;
     if (hist.length) h += `<details class="flow-script"><summary>Assignment history (${hist.length})</summary><ul class="flow-list">${hist.map((x) => `<li>${esc(x.garage)} · ${esc((ASSIGN_STEP[x.status] || [x.status])[0])} <small class="flow-muted">${esc(when(x.at))}</small></li>`).join('')}</ul></details>`;
     return h;
   }
@@ -279,6 +279,11 @@ export function createFlow(deps) {
         } });
     },
     garageAssign(lead, flow, btn) { const ds = (btn && btn.dataset) || {}; return deps.garageDesk.assignDialog({ lead, moveFrom: ds.move || undefined, reassign: !!ds.re }); },
+    /* Take the booking back from its garage or outside partner (crm_unassign_booking). The partner's job link stops working and the booking returns to Dispatch as unassigned. */
+    garageUnassign(lead) {
+      dialog({ title: 'Remove the partner from this booking', intro: 'The partner loses the job and any open job link. The booking goes back to Dispatch as unassigned.', body: '<label class="flow-label" for="fl-ur">Reason (optional)</label><input id="fl-ur" name="why" maxlength="200" autocomplete="off">',
+        submit: 'Remove partner', onSubmit: async (f, d) => { await rpc('crm_unassign_booking', { p_lead: lead.id, p_reason: f.why.value.trim() || null }); toast('Partner removed. The booking is unassigned.'); d.close(); deps.reload(); } });
+    },
     copyScript(lead, flow, btn) { copy(callScript(btn.dataset.amount || '49 to 99')); },
     /* Every job goes to a partner garage or an outside partner, through the one assignment dialog (garage-desk assign -> crm_assign_booking). Picking a mechanic was retired. */
     async assignPick(lead) { return actions.garageAssign(lead); },

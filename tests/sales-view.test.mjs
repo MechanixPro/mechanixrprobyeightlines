@@ -55,3 +55,7 @@ test('transaction csv lists every entry with who recorded it and whether it was 
   assert.ok(lines[2].includes('Cancelled') && lines[2].includes("'=bad"));
   assert.ok(lines[3].includes('typo'));
 });
+test('entry label names the garage when a garage holds the money', () => {
+  assert.equal(entryLabel({ entry_type: 'customer_payment', collected_by: 'mechanic' }, 'garage'), 'Customer paid the garage');
+  assert.equal(entryLabel({ entry_type: 'refund' }, 'garage'), 'Refund to customer');
+});
