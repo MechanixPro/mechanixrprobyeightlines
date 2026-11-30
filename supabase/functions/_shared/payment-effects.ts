@@ -49,8 +49,19 @@ export async function applyFinalPaid(db: Db, p: Paid): Promise<Effect> {
 }
 
 /** A mechanic or garage paying the company's share: a remittance for that partner and booking. The booking stays as it is. */
-export async function applyRemittance(db: Db, p: Paid & { mechanicId?: string; garageId?: string }): Promise<Effect> {
+export async function applyRemittance(db: Db, p: Paid & { mechanicId?: string; garageId?: string; offset?: number }): Promise<Effect> {
   if (!p.mechanicId && !p.garageId) return { ok: false, status: 404, error: 'No mechanic or garage on this payment link.' };
+  // A garage link can be for the NET amount: what the garage owes minus what Mechanix Pro owes the garage on the same job. The part set off is
+  // recorded as a remittance and a payout of the same amount (no money moves), so both balances on the job close. Each entry has its own unique id,
+  // so a repeated delivery adds nothing and a retry after a failure finishes the job.
+  const off = p.garageId && !p.mechanicId ? Math.round((Number(p.offset) || 0) * 100) / 100 : 0;
+  if (off > 0) {
+    const base = { lead_id: p.leadId, mechanic_id: null, garage_id: p.garageId, amount: off, method: 'Set off', reference: p.paymentId, source: 'gateway', note: 'Set off against what Mechanix Pro owes the garage on this job (no money moves)' };
+    for (const [type, suffix] of [['remittance', '-offr'], ['payout', '-offp']] as const) {
+      const { error: oe } = await db.from('ledger_entries').insert({ ...base, entry_type: type, gateway_txn_id: p.paymentId + suffix });
+      if (oe && oe.code !== '23505') { console.error('set-off insert failed', oe.code); return { ok: false, status: 500, error: 'Could not record the payment.' }; }
+    }
+  }
   const { error } = await db.from('ledger_entries').insert({ lead_id: p.leadId, mechanic_id: p.mechanicId || null, garage_id: p.garageId || null, entry_type: 'remittance', amount: p.amount, method: p.method + ' payment link', reference: p.paymentId, gateway_txn_id: p.paymentId, source: 'gateway', note: p.garageId && !p.mechanicId ? 'Company share paid by the garage through a payment link' : 'Company share paid by the mechanic through a payment link' });
   if (error && error.code === '23505') return { ok: true, already: true, amount: p.amount };
   if (error) { console.error('remittance insert failed', error.code); return { ok: false, status: 500, error: 'Could not record the payment.' }; }

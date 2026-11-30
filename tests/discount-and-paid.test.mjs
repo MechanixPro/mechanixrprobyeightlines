@@ -75,7 +75,7 @@ test('the Paid badge also says what is still due when the invoice total is known
 
 test('the Done booking sends the payment link to the mechanic or garage for the company share, and to the customer only when the company must collect', () => {
   const a = src('admin/admin.js');
-  assert.match(a, /data-act="mechPayLink" data-amt="\$\{Math\.round\(owes \* 100\) \/ 100\}"/);
+  assert.match(a, /data-act="mechPayLink" data-amt="\$\{owes\}" data-offset=/);
   assert.match(a, /const ask = !owes && l\.status === 'completed' && left > 0\.5/);
   assert.match(a, /garage-pay-link/);
   const f = src('supabase/functions/mechanic-pay-link/index.ts');
@@ -94,7 +94,7 @@ test('Dispatch has All, Today and Overdue, in Admin and Crew', () => {
 test('a garage can pay the company share through a Cashfree link, and it is recorded against the garage', () => {
   const f = src('supabase/functions/garage-pay-link/index.ts');
   assert.match(f, /createCashfreeLink/); assert.match(f, /purpose: 'remittance', garage_id: g\.id/); assert.match(f, /from\('admins'\)/);
-  assert.match(src('supabase/functions/_shared/cashfree-settle.ts'), /purpose === 'remittance' \? await applyRemittance\(db, \{ \.\.\.p, mechanicId, garageId \}\)/);   // never falls through to "booking paid"
+  assert.match(src('supabase/functions/_shared/cashfree-settle.ts'), /purpose === 'remittance' \? await applyRemittance\(db, \{ \.\.\.p, mechanicId, garageId, offset \}\)/);   // never falls through to "booking paid"
   assert.match(src('supabase/functions/_shared/payment-effects.ts'), /garage_id: p\.garageId \|\| null/);
   const m = src('supabase/migrations/20270156000000_garage_remittance.sql');
   assert.match(m, /add column if not exists garage_id/); assert.match(m, /mechanic_id is not null or garage_id is not null/);
@@ -103,8 +103,8 @@ test('a garage can pay the company share through a Cashfree link, and it is reco
 test('the payment link message carries the full commission details, and the card can make a PDF and send the link', () => {
   const a = src('admin/admin.js');
   assert.match(a, /function partnerStatement\(l\)/); assert.match(a, /function statementPdf\(l\)/);
-  assert.match(a, /const stG = partnerStatement\(l\), tailG =/);
-  assert.match(a, /data-act="statementPdf"/); assert.match(a, /Send payment link with these details/);
+  assert.match(a, /const stG = partnerStatement\(l\);/);
+  assert.match(a, /data-act="statementPdf"/); assert.match(a, /Send payment link, \$\{rupee2\(net\)\}/);
   assert.match(a, /l\.garage_mobile, shareHref/);   // the garage details go straight to the garage, not to a blank WhatsApp
 });
 
@@ -114,4 +114,16 @@ test('an address changed in Crew reaches the customer record Admin reads, and ad
   const a = src('admin/admin.js');
   assert.match(a, /sb\.rpc\('admin_garage_phones'/); assert.doesNotMatch(a, /from\('garages'\)\.select\('id,mobile'\)/);
   assert.match(a, /loadPeople\(\)\.catch/);
+});
+
+test('the garage message follows one pattern with the link in it, the amount is net, and nothing is sent when the link fails', async () => {
+  const { garageRequestMessage } = await import('../admin/commission.js');
+  const job = { ref: 'MP-26-27-0152', date: '28 Nov 2026', place: 'garage', service: 11169, gst: 2010.42, total: 13179.42, pct: 75, earnings: 8376.75, company: 2792.25, adjust: 0, byChannel: { company_manual: 0, company_portal: 49, mechanic: 13321 }, remitDue: 4974.95, payoutDue: 30.7 };
+  const m = garageRequestMessage({ garageName: 'SSK BIKE POINT', job, net: 4944.25, url: 'https://payments.cashfree.com/links/x1' });
+  const heads = m.split('\n').filter((l) => /^\*[^*]+\*$/.test(l));
+  assert.deepEqual(heads, ['*Mechanix Pro · Payment request*', '*Job*', '*Sharing*', '*Money*', '*Amount to pay now: ₹4,944.25*', '*Pay here*']);
+  assert.match(m, /Garage owes Mechanix Pro: ₹4,974\.95/); assert.match(m, /Mechanix Pro owes the garage: ₹30\.70/); assert.match(m, /\nhttps:\/\/payments\.cashfree\.com\/links\/x1\n/);
+  const a = src('admin/admin.js');
+  assert.match(a, /Nothing was sent to the garage/); assert.match(a, /!data\.url/); assert.match(a, /data-offset=/); assert.match(a, /Math\.min\(a\.payoutDue, a\.remitDue\)/);
+  assert.match(src('supabase/functions/garage-pay-link/index.ts'), /offset: String\(offset\)/);
 });

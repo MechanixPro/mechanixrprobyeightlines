@@ -107,6 +107,12 @@ export function mechanicAccount({ mechanic, jobs, entries = [], now = Date.now()
   };
 }
 
+/** A job with no mechanic (a garage job): remittances and payouts that name the booking settle it directly. Without this a garage's payment would never reduce what it owes. */
+export function jobAccountOwn(job) {
+  const act = activeEntries(job.entries || []), sumOf = (t) => r2(act.filter((e) => e.entry_type === t).reduce((n, e) => n + (Number(e.amount) || 0), 0));
+  return jobAccount({ ...job, allocated: { remit: sumOf('remittance'), payout: sumOf('payout') } });
+}
+
 // The nine figures at the top of Sales and Collections. accounts = one jobAccount per invoice; entries = every ledger entry.
 export function summaryCards(accounts, entries = []) {
   const byMech = new Map();

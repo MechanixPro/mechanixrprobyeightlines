@@ -15,11 +15,11 @@ import { GROUPS, groupOf, firstTab, navBadges } from './nav.js';
 import { boardGroups, stageGroups, WAY_STAGES, nextStep, paidNeedsMechanic, paidInfo } from './board.js';
 import { boardHtml, stageBoardHtml, paidBadge as paidChipHtml } from './board-view.js';
 import { docKey, latestDocs, nextDocKey, combineDocs, mechanicCut, snapshotRow, sameFigures, filterRegister, registerTotals, byMechanic, gstSummary, registerCsv } from './invoice-register.js';
-import { jobAccount, mechanicAccount, summaryCards } from './ledger.js';
+import { jobAccount, jobAccountOwn, mechanicAccount, summaryCards } from './ledger.js';
 import { buildEntry } from './ledger-forms.js';
 import { filterAccounts, salesCsv, ledgerCsv, entryLabel } from './sales-view.js';
 import { tellUrl, customerDetailsMessage, customerPayLinkMessage, partnerDetailsMessage } from './tell-mechanic.js';
-import { effectiveRate, jobSplit, cleanCommission, payoutShareText, statementShareText, PLACES } from './commission.js';
+import { effectiveRate, jobSplit, cleanCommission, payoutShareText, statementShareText, PLACES, garageRequestMessage } from './commission.js';
 import { customerSummaries, customerLeads, normPhone, bookingRows, summarize } from './customer-bookings.js';
 import { adsConversions } from './ads-export.js';
 import { bookingStep, nextAction as stepAction, stepGuard, lostReasonCheck, LOST_REASONS, conversionReport, paidBadge, flowPaid, balanceOpen } from './booking-steps.js';
@@ -750,7 +750,7 @@ function commissionCardBody(l) {
     ${row('Collected by Mechanix Pro', rupee2(a.byChannel.company_manual + a.byChannel.company_portal) + (a.byChannel.company_portal ? ` <span class="tiny muted">(${rupee2(a.byChannel.company_portal)} online)</span>` : ''))}${row('Collected by the ' + who.toLowerCase(), rupee2(a.byChannel.mechanic))}
     ${row(who + ' must pay Mechanix Pro', a.remitDue > 0.005 ? '<b>' + rupee2(a.remitDue) + '</b>' : rupee2(0))}${row('Mechanix Pro must pay the ' + who.toLowerCase(), a.payoutDue > 0.005 ? '<b>' + rupee2(a.payoutDue) + '</b>' : rupee2(0))}
     ${row('Settlement status', `<span class="pill ${status[1]}">${status[0]}</span>${a.remitAllocated || a.payoutAllocated ? ` <span class="tiny muted">already settled: ${rupee2(a.remitAllocated)} sent to us, ${rupee2(a.payoutAllocated)} paid out</span>` : ''}`)}</dl>
-    <div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${esc(shareHref)}">Share details on WhatsApp</a><button class="btn btn-ghost btn-sm" type="button" data-act="copyText" data-text="${esc(shareText)}">Copy details</button><button class="btn btn-ghost btn-sm" type="button" data-act="statementPdf" data-id="${l.id}">Download PDF</button>${a.remitDue > 0.005 ? `<button class="btn btn-primary btn-sm" type="button" data-act="mechPayLink" data-amt="${Math.round(a.remitDue * 100) / 100}" data-id="${l.id}">Send payment link with these details</button>` : ''}</div>
+    <div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${esc(shareHref)}">Share details on WhatsApp</a><button class="btn btn-ghost btn-sm" type="button" data-act="copyText" data-text="${esc(shareText)}">Copy details</button><button class="btn btn-ghost btn-sm" type="button" data-act="statementPdf" data-id="${l.id}">Download PDF</button>${(() => { const g = party.kind === 'garage', off = g ? Math.min(a.payoutDue, a.remitDue) : 0, net = Math.round((a.remitDue - off) * 100) / 100; return net >= 1 ? `<button class="btn btn-primary btn-sm" type="button" data-act="mechPayLink" data-amt="${net}" data-offset="${Math.round(off * 100) / 100}" data-id="${l.id}">Send payment link, ${rupee2(net)}${off > 0 ? ' (net)' : ''}</button>` : ''; })()}</div>
     ${['owner', 'admin'].includes(S.me?.role) ? `<details class="cm-edit" style="margin-top:12px"><summary class="btn btn-primary btn-sm" style="display:inline-block">Edit commission</summary>
       <div class="inline-form" style="margin-top:10px"><p class="tiny muted" style="margin:0 0 6px">This changes only this booking. The two percentages always add up to 100. Amounts are worked out on the service amount before GST.</p>
         <label class="label" for="cc-co">Mechanix Pro commission (%)</label><input id="cc-co" inputmode="numeric" maxlength="3" value="${100 - sp.pct}">
@@ -782,8 +782,10 @@ function doneActions(l) {
     const partner = url ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="partner" href="${esc(url)}">Share details with ${esc(String(pName).split(' ')[0])}</a>`
       : `<button class="btn btn-ghost btn-sm" type="button" data-act="needPartner">Share details with mechanic or garage</button>`;
     // Money to collect: when the mechanic or garage took the customer's money at the door, they owe the company its share, so the link goes to THEM. When the company must collect from the customer, the link goes to the customer.
-    const owes = a && l.status === 'completed' && a.remitDue > 0.005 && pName ? a.remitDue : 0;
-    const collect = owes ? `<button class="btn btn-primary btn-sm" type="button" data-act="mechPayLink" data-amt="${Math.round(owes * 100) / 100}" data-id="${l.id}">Collect share from ${esc(String(pName).split(' ')[0])}, ${rupee(Math.ceil(owes))}</button>` : '';
+    // For a garage the link is for the NET amount: what it owes minus what Mechanix Pro owes it on the same job (the difference is set off when it pays).
+    const isGarage = !!(l.garage_id && !l.mechanic_id), setOff = isGarage && a ? Math.min(a.payoutDue, a.remitDue) : 0;
+    const owes = a && l.status === 'completed' && a.remitDue > 0.005 && pName ? Math.round((a.remitDue - setOff) * 100) / 100 : 0;
+    const collect = owes >= 1 ? `<button class="btn btn-primary btn-sm" type="button" data-act="mechPayLink" data-amt="${owes}" data-offset="${Math.round(setOff * 100) / 100}" data-id="${l.id}">Collect share from ${esc(String(pName).split(' ')[0])}, ${rupee2(owes)}</button>` : '';
     const ask = !owes && l.status === 'completed' && left > 0.5 ? `<button class="btn btn-primary btn-sm" type="button" data-act="askPay" data-left="${Math.ceil(left)}">Ask the customer to pay, ${rupee(Math.ceil(left))}</button>` : '';
     return partner + collect + ask;
   } catch (e) { console.error('doneActions', e); return ''; }
@@ -1621,21 +1623,19 @@ const ACT = {
   async mechPayLink(btn) {
     const l = S.leads.find((x) => x.id === btn.dataset.id); if (!l) return;
     let m = S.mechanics.find((x) => x.id === l.mechanic_id);
-    if (!m && l.garage_id) {   // a garage job: a Cashfree payment link for the company share, sent to the garage on WhatsApp
+    if (!m && l.garage_id) {   // a garage job: a Cashfree link for the NET company share. The message goes only when the link exists, so a garage never gets a request without its link.
       if (!l.garage_mobile) return toast('No phone number is saved for the garage');
-      const amtG = Math.round(Number(btn.dataset.amt || 0) * 100) / 100, g = String(l.garage_name || 'there').split(' ')[0];
-      let urlG = '', why = '';
-      if (amtG >= 1) {
-        btn.disabled = true; const oldG = btn.textContent; btn.textContent = 'Making link…';
-        const { data, error } = await sb.functions.invoke('garage-pay-link', { body: { lead_id: l.id, amount: amtG } });
-        btn.disabled = false; btn.textContent = oldG;
-        const reason = (data && data.error) || (error?.context?.json ? (await error.context.json().catch(() => null))?.error : '') || (error && error.message) || '';
-        if (error || !data || data.error) why = reason || 'try again'; else urlG = data.url;
-      }
-      const stG = partnerStatement(l), tailG = urlG ? `\n\nPlease pay the company share ${rupee2(amtG)} here:\n${urlG}` : '\n\nPlease pay the company share and reply with the payment reference.';
-      const text = stG ? stG.text.replace(/\n\nMechanix Pro$/, '') + tailG + '\n\nMechanix Pro' : `Hi ${g}, ${bkg(l)} is complete. The customer paid you at the garage, so the company share of ${rupee2(amtG)} is due to Mechanix Pro.` + tailG;
+      const amtG = Math.round(Number(btn.dataset.amt || 0) * 100) / 100, offG = Math.round(Number(btn.dataset.offset || 0) * 100) / 100;
+      if (!(amtG >= 1)) return toast('Nothing is left for the garage to pay');
+      const stG = partnerStatement(l); if (!stG) return toast('The commission details are not ready yet');
+      btn.disabled = true; const oldG = btn.textContent; btn.textContent = 'Making link…';
+      const { data, error } = await sb.functions.invoke('garage-pay-link', { body: { lead_id: l.id, amount: amtG, offset: offG } });
+      btn.disabled = false; btn.textContent = oldG;
+      const why = (data && data.error) || (error?.context?.json ? (await error.context.json().catch(() => null))?.error : '') || (error && error.message) || '';
+      if (error || !data || data.error || !data.url) return toast('Could not make the Cashfree payment link: ' + (why || 'try again') + '. Nothing was sent to the garage.');
+      const text = garageRequestMessage({ garageName: l.garage_name, job: stG.job, net: amtG, url: data.url });
       window.open(waLink(l.garage_mobile, text), '_blank', 'noopener');
-      return toast(urlG ? 'Cashfree link made. WhatsApp is open with the message ready. When the garage pays, it is recorded here automatically.' : 'Could not make the Cashfree link (' + why + '). WhatsApp is open with a message asking the garage to pay and reply with the reference.');
+      return toast('Link made for ' + rupee2(amtG) + '. WhatsApp is open with the message and the link ready to send.');
     }
     if (!m || !m.phone) return toast('Assign a mechanic with a phone number first');
     const amt = Math.round(Number(btn.dataset.amt || 0) * 100) / 100; let url = '';
@@ -2396,7 +2396,10 @@ function salesModel() {
   }
   const accounts = [], mechAccts = [];
   for (const [k, jobs] of by) {
-    if (k === 'none') { accounts.push(...jobs.map((j) => jobAccount(j))); continue; }
+    if (k === 'none') {   // no mechanic: a garage job settles against its own remittance and payout entries (they name the booking), a plain job has none
+      accounts.push(...jobs.map((j) => jobAccountOwn(j)));
+      continue;
+    }
     const m = S.mechanics.find((x) => x.id === k) || { id: k, name: jobs[0].invoice.mechanic_name, payout_rate: jobs[0].invoice.mechanic_rate };
     const acct = mechanicAccount({ mechanic: m, jobs, entries: S.ledger.filter((e) => e.mechanic_id === k) });
     mechAccts.push(acct); accounts.push(...acct.jobAccounts);

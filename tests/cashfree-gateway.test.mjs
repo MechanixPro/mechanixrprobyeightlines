@@ -315,3 +315,29 @@ test('a garage pays the company share through a Cashfree link: the link carries 
   assert.equal(db.t.leads['lead-1'].status, 'payment_sent', 'the booking itself is untouched'); assert.equal(d.log.msgs, 0, 'no customer message');
   assert.equal((await settleCashfreeOrder(db, CFO, 'webhook', d)).effect.already, true); assert.equal(db.t.ledger.length, 1, 'a repeat delivery records nothing new');
 });
+
+test('a NET garage link: the garage pays what it owes minus what Mechanix Pro owes it, and both balances on the job close', async () => {
+  const { jobAccountOwn } = await import('../admin/ledger.js');
+  setEnv({ CASHFREE_APP_ID: 'A', CASHFREE_SECRET_KEY: SECRET });
+  const LID = 'mxp-MP-ABC123-net1w2e3r-0123456789', CFO = 'CFPay_net_1', notes = { lead_id: 'lead-1', ref: 'MP-ABC123', purpose: 'remittance', garage_id: 'garage-1', offset: '30.7' };
+  globalThis.fetch = async (url) => { const u = String(url);
+    if (u.endsWith('/orders/' + CFO + '/payments')) return new Response(JSON.stringify([{ cf_payment_id: 9002, payment_status: 'SUCCESS', payment_amount: 4944.25, payment_currency: 'INR' }]), { status: 200 });
+    if (u.endsWith('/orders/' + CFO)) return new Response(JSON.stringify({ order_id: CFO, order_amount: 4944.25, order_currency: 'INR', order_tags: { cf_link_id: '89', link_id: LID } }), { status: 200 });
+    if (u.endsWith('/links/' + LID)) return new Response(JSON.stringify({ link_id: LID, link_amount: 4944.25, link_notes: notes }), { status: 200 });
+    throw new Error('unexpected ' + u); };
+  const db = fakeDb(), d = deps();
+  assert.equal((await settleCashfreeOrder(db, CFO, 'webhook', d)).kind, 'paid');
+  const by = (t) => db.t.ledger.filter((e) => e.entry_type === t);
+  assert.equal(by('remittance').length, 2); assert.equal(by('payout').length, 1);
+  assert.equal(by('remittance').reduce((t, e) => t + e.amount, 0), 4974.95); assert.equal(by('payout')[0].amount, 30.7);
+  assert.ok(db.t.ledger.every((e) => e.garage_id === 'garage-1' && e.mechanic_id === null));
+  assert.equal((await settleCashfreeOrder(db, CFO, 'webhook', d)).effect.already, true); assert.equal(db.t.ledger.length, 3, 'a repeat delivery adds nothing');
+  // the same entries close both balances on the real booking figures (MP-26-27-0152)
+  const inv = { lead_id: 'L1', ref: 'MP-26-27-0152', number: 'INV', issued_at: '2026-11-28T10:00:00Z', taxable: 11169, cgst: 1005.21, sgst: 1005.21, total: 13179.42, gst_rate: 18, has_gst: true, garage_id: 'garage-1', garage_name: 'SSK BIKE POINT', garage_rate: 75, mechanic_id: null, customer_name: 'X' };
+  const E = (o) => ({ id: Math.random().toString(36), created_at: '2026-11-28T11:00:00Z', occurred_on: '2026-11-28', lead_id: 'L1', ...o });
+  const entries = [E({ entry_type: 'customer_payment', collected_by: 'company_portal', amount: 49 }), E({ entry_type: 'customer_payment', collected_by: 'mechanic', amount: 13321 }), ...db.t.ledger.map((e) => E({ entry_type: e.entry_type, amount: e.amount, mechanic_id: null }))];
+  const a0 = jobAccountOwn({ invoice: inv, entries: entries.slice(0, 2), now: Date.parse('2026-11-30T08:00:00Z') });
+  assert.equal(a0.remitDue, 4974.95); assert.equal(a0.payoutDue, 30.7);   // before the link is paid
+  const a = jobAccountOwn({ invoice: inv, entries, now: Date.parse('2026-11-30T08:00:00Z') });
+  assert.ok(a.remitDue < 0.01 && a.payoutDue < 0.01, `remitDue ${a.remitDue} payoutDue ${a.payoutDue}`);
+});
