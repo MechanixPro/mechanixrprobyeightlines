@@ -16,7 +16,7 @@
 //   team_contact     { session }                             -> the team's WhatsApp and call numbers when set as secrets (else the page uses its public config)
 // Every response is built in _shared/garage.ts from a whitelist. Customer address and email are never selected from the database at all.
 import { adminDb, env, json, corsHeaders, sha256Hex } from '../_shared/util.ts';
-import { notifyTeamGarage } from '../_shared/after-payment.ts';
+import { notifyTeamGarage, estimateAttachment } from '../_shared/after-payment.ts';
 import { createCollectLink, collectReady } from '../_shared/gateway.ts';
 import { collectAction, cashAllowed, isArrived, dueFor } from '../_shared/collect-payment.ts';
 import { buildInvoice } from '../_shared/invoice.ts';
@@ -25,9 +25,9 @@ import { selfieFresh, checkSelfie, selfiePath, selfiePathOk, TERMS_VERSION, SELF
 import { isCode, handoverHash, sameHash, afterWrongTry, doorState, MAX_ATTEMPTS, DOOR_KIND } from '../_shared/handover.ts';
 import { cleanResults } from '../_shared/pro-check.ts';
 import { liveUploadUrls, liveAdd } from '../_shared/live.ts';
-import { signSession, verifySession, garageJobListItem, garageJobDetail, garageStatement, garageDashboard, cleanCancelReason, cleanLocation, cleanUpload, cleanEstimate, photoPath, photoPathOk, LINK_RE, PIN_RE, UUID_RE, EVENTS, LOGIN_MESSAGE, isOpen, type RawJob } from '../_shared/garage.ts';
+import { signSession, verifySession, garageQuoteView, estimateView, garageJobListItem, garageJobDetail, garageStatement, garageDashboard, cleanCancelReason, cleanLocation, cleanUpload, cleanEstimate, photoPath, photoPathOk, LINK_RE, PIN_RE, UUID_RE, EVENTS, LOGIN_MESSAGE, isOpen, type RawJob } from '../_shared/garage.ts';
 
-const ACTIONS = ['qr_scan', 'points', 'code_issue', 'login', 'me', 'jobs', 'job', 'progress', 'photo_upload_url', 'estimate_save', 'estimate_submit', 'statement', 'team_contact', 'dashboard', 'location_set', 'open_set', 'selfie_upload_url', 'selfie_record', 'terms_accept', 'verify_code', 'payment_request', 'payment_cash', 'inspect_first_set', 'check_get', 'check_save', 'leads', 'claim', 'live_upload_url', 'live_add', 'decline', 'cancel_request', 'change_request', 'receiving_save', 'announcements', 'announcement_read', 'profile', 'performance', 'requests'];
+const ACTIONS = ['qr_scan', 'points', 'code_issue', 'login', 'me', 'jobs', 'job', 'progress', 'photo_upload_url', 'estimate_save', 'estimate_submit', 'estimate_pdf', 'statement', 'team_contact', 'dashboard', 'location_set', 'open_set', 'selfie_upload_url', 'selfie_record', 'terms_accept', 'verify_code', 'payment_request', 'payment_cash', 'inspect_first_set', 'check_get', 'check_save', 'leads', 'claim', 'live_upload_url', 'live_add', 'decline', 'cancel_request', 'change_request', 'receiving_save', 'announcements', 'announcement_read', 'profile', 'performance', 'requests'];
 // A suspended garage can sign in and look at old jobs, payments and reports, but every change is refused (client BRD).
 const WRITE_ACTIONS = ['code_issue', 'progress', 'photo_upload_url', 'estimate_save', 'estimate_submit', 'location_set', 'open_set', 'verify_code', 'payment_request', 'payment_cash', 'inspect_first_set', 'check_save', 'claim', 'live_upload_url', 'live_add', 'decline', 'cancel_request', 'change_request', 'receiving_save', 'selfie_upload_url', 'selfie_record', 'qr_scan'];
 const BAD = 'Could not save. Please try again.', SESSION_OVER = 'Your session has ended. Enter your PIN again.';
@@ -180,6 +180,17 @@ Deno.serve(async (req) => {
     }
     return json(req, { ok: true, id: data.assignment_id });
   }
+  /** What is still to be paid between Mechanix Pro and this garage, from the saved commission and the ledger (the same rule Admin uses). Own jobs only. */
+  async function pendingFor(leadIds: string[]) {
+    const ids = [...new Set(leadIds)].slice(0, 300);
+    if (!ids.length) return { mx_owes: 0, you_owe: 0, net: 0, jobs: 0, awaiting_customer: 0 };
+    const [jc, le] = await Promise.all([db.from('job_commission').select('*').in('lead_id', ids), db.from('ledger_entries').select('id,lead_id,entry_type,collected_by,amount,reverses_id').in('lead_id', ids)]);
+    const E = new Map<string, any[]>(); for (const e of (le.data ?? [])) (E.get(e.lead_id) ?? E.set(e.lead_id, []).get(e.lead_id)!).push(e);
+    let owes = 0, owe = 0, jobs = 0, awaiting = 0;
+    for (const snap of (jc.data ?? []) as any[]) { const b = garageBreakdown(snap, E.get(snap.lead_id) ?? [], null); if (b.status === 'awaiting_payment') { awaiting++; continue; } if (b.payable_to_garage > 0.005 || b.payable_to_mx > 0.005) jobs++; owes += b.payable_to_garage; owe += b.payable_to_mx; }
+    return { mx_owes: money2(owes), you_owe: money2(owe), net: money2(owes - owe), jobs, awaiting_customer: awaiting };
+  }
+
   if (action === 'dashboard') {
     const [{ data: rows, error }, { data: g }] = await Promise.all([mine().order('assigned_at', { ascending: false }).limit(500), db.from('garages').select('name,city,is_open,shop_loc_at,plan').eq('id', garageId).maybeSingle()]);
     if (error) { console.error('garage-app dashboard', error.code); return json(req, { error: 'Could not load your dashboard. Please try again.' }, 500); }
@@ -187,7 +198,8 @@ Deno.serve(async (req) => {
     const [c, st] = await Promise.all([context(done), ids.length ? db.from('garage_settlements').select('assignment_id,amount,settled,settled_at,note').in('assignment_id', ids.slice(0, 200)) : Promise.resolve({ data: [] })]);
     const S = new Map((st.data ?? []).map((s: any) => [s.assignment_id, s]));
     const all = (rows ?? []).map((a: any) => ({ assignment: a, lead: ((c.L.get(a.lead_id) as any) ?? {}), vehicle: ((c.K.get(((c.L.get(a.lead_id) as any) ?? {}).bike_id) as any) ?? null), settlement: (S.get(a.id) as any) ?? null }));
-    return json(req, { ok: true, dashboard: garageDashboard({ today: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), garage: { name: g?.name ?? garageName, city: g?.city, is_open: g?.is_open, shop_loc_at: g?.shop_loc_at, plan: g?.plan }, rows: all }) });
+    const pending = await pendingFor((rows ?? []).filter((r: any) => r.status !== 'cancelled').map((r: any) => r.lead_id));
+    return json(req, { ok: true, dashboard: { pending, ...garageDashboard({ today: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10), garage: { name: g?.name ?? garageName, city: g?.city, is_open: g?.is_open, shop_loc_at: g?.shop_loc_at, plan: g?.plan }, rows: all }) } });
   }
 
   if (action === 'jobs') {
@@ -228,6 +240,7 @@ Deno.serve(async (req) => {
     const when = (m: any) => { const d = m.assignment.returned_at ?? m.assignment.ready_at; return d ? ist(new Date(d)) : ''; };
     out.earnings = { today: sumB((b) => b.garage_earnings, (m) => when(m) === day), week: sumB((b) => b.garage_earnings, (m) => when(m) >= wk), month: sumB((b) => b.garage_earnings, (m) => when(m).startsWith(mo)), total: sumB((b) => b.garage_earnings),
       jobs: mapped.length, with_breakdown: withB.length, commission: sumB((b) => b.commission), payable_to_mx: sumB((b) => b.payable_to_mx), received_by_garage: sumB((b) => b.received_by_garage), outstanding_from_mx: sumB((b) => b.payable_to_garage) };
+    out.pending_ledger = await pendingFor((rows ?? []).map((r: any) => r.lead_id));
     out.settled = Math.round(paid.reduce((t: number, m: any) => t + Number(m.settlement.amount || 0), 0) * 100) / 100; out.settled_jobs = paid.length;
     return json(req, { ok: true, statement: out });
   }
@@ -303,7 +316,11 @@ Deno.serve(async (req) => {
       if (contact) { const { data: ph } = await db.from('leads').select('phone').eq('id', a.lead_id).maybeSingle(); (raw.lead as any).phone = (ph as any)?.phone ?? null; }
     }
     const receiving = (await rpc('garage_receiving_get', { p_assignment: a.id })) ?? { done: false };
-    return json(req, { ok: true, job: { ...garageJobDetail(raw, contact), contact_limited: limited, code, code_needed: codeNeeded, receiving: { done: !!receiving.done || (!!a.received_at && Date.parse(a.received_at) < RECEIVING_FROM), odometer_km: receiving.odometer_km ?? null, damage: receiving.damage ? String(receiving.damage).slice(0, 300) : null },
+    // The quote as the team has it now (what the customer sees, with any change the team made), and what is still to be paid on the booking. Own job only.
+    const { data: qrows } = await db.from('job_quotes').select('version,status,lines,subtotal,gst,total,eta_text,decided_at,created_at').eq('lead_id', a.lead_id).neq('status', 'superseded').order('version', { ascending: false }).limit(3);
+    const quoteView = garageQuoteView(qrows ?? []);
+    const money = { bill: dd ? Math.round(dd.bill * 100) / 100 : null, paid: dd ? Math.round(Math.max(0, dd.bill - dd.due) * 100) / 100 : null, due: dd ? Math.round(dd.due * 100) / 100 : null };
+    return json(req, { ok: true, job: { ...garageJobDetail(raw, contact), quote_view: quoteView, money, contact_limited: limited, code, code_needed: codeNeeded, receiving: { done: !!receiving.done || (!!a.received_at && Date.parse(a.received_at) < RECEIVING_FROM), odometer_km: receiving.odometer_km ?? null, damage: receiving.damage ? String(receiving.damage).slice(0, 300) : null },
       pay: { inspect_first: (cf as any)?.inspect_first === true, paid: !!(cf as any)?.final_paid_at || deskPaid, method: (cf as any)?.final_paid_method ?? (deskPaid ? 'desk' : null), amount: (cf as any)?.final_paid_amount ?? (deskPaid ? Number((cf as any)?.paid_amount) || null : null), arrived: isArrived(null, a.status), cash_available: cashAllowed({ arrived: isArrived(null, a.status), inspectFirst: (cf as any)?.inspect_first === true }) } } });
   }
 
@@ -447,6 +464,21 @@ Deno.serve(async (req) => {
     return json(req, { ok: true, status: r.status, already: !!r.already });
   }
 
+  if (action === 'estimate_pdf') {
+    // The garage's own estimate as a PDF (the same document the team gets). Only an estimate of this garage's own job.
+    const eid = String(b?.estimate ?? '');
+    if (!UUID_RE.test(eid)) return json(req, { error: 'Estimate not found.' }, 400);
+    const { data: a } = await mine(jobId, true).maybeSingle();
+    if (!a) return json(req, { error: 'This job is not available.' }, 404);
+    const { data: e } = await db.from('garage_estimates').select('id,status,lines,notes,hours,return_day').eq('id', eid).eq('assignment_id', a.id).maybeSingle();
+    if (!e) return json(req, { error: 'Estimate not found.' }, 404);
+    const v = estimateView(e as any);
+    const { data: lead } = await db.from('leads').select('id,ref,name,booking_id,vehicle,bike_id,service_id').eq('id', a.lead_id).maybeSingle();
+    const att = await estimateAttachment(db, lead, { lines: v.lines, subtotal: v.subtotal, gst: v.gst, total: v.total, hours: v.hours, day: v.return_day, notes: v.notes }, garageName, 1);
+    if (!att || !att[0]) return json(req, { error: 'Could not make the PDF. Please try again.' }, 500);
+    return json(req, { ok: true, pdf: att[0].content, filename: att[0].filename });
+  }
+
   if (action === 'estimate_save' || action === 'estimate_submit') {
     const v = cleanEstimate(b);
     if (!v.ok) return json(req, { error: v.error }, 400);
@@ -454,7 +486,7 @@ Deno.serve(async (req) => {
     const r = await rpc('garage_estimate_save', { p_access: accessId, p_assignment: jobId, p_lines: v.value.lines, p_notes: v.value.notes, p_hours: v.value.hours, p_day: v.value.day, p_submit: submit });
     if (!r) return json(req, { error: BAD }, 500);
     if (!r.ok) return json(req, { error: r.error }, 400);
-    if (submit) await notifyTeamGarage(db, r.lead_id, 'estimate', Number(r.n), garageName, Number(r.total));
+    if (submit) await notifyTeamGarage(db, r.lead_id, 'estimate', Number(r.n), garageName, Number(r.total), { lines: v.value.lines, subtotal: Number(r.subtotal), gst: Number(r.gst), total: Number(r.total), hours: v.value.hours, day: v.value.day, notes: v.value.notes });
     return json(req, { ok: true, submitted: submit, subtotal: r.subtotal, gst: r.gst, total: r.total });
   }
   return json(req, { error: 'Unknown action' }, 400);

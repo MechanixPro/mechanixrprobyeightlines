@@ -47,7 +47,7 @@ test('the revenue split dialog names the standard rate (not the garage\'s own) a
 
 test('a mechanic who became a garage (same phone number) counts as that garage: invoices, ledger and job counts', () => {
   const a = src('admin/admin.js');
-  assert.match(a, /const mergedGarageId = \(mechId\) =>/); assert.match(a, /m\.converted_to_garage && \(S\.garageList \|\| \[\]\)\.some/);
+  assert.match(a, /const mergedGarageId = \(mechId\) =>/); assert.match(a, /m\.converted_to_garage && list\.some/); assert.match(a, /tenDigits\(x\.mobile\) === n/);
   assert.match(a, /garage_id: l\.garage_id && !l\.mechanic_id \? l\.garage_id : \(mg \|\| null\)/); assert.match(a, /mechanic_id: mg \? null : \(l\.mechanic_id \|\| null\)/);
   assert.match(a, /const led = S\.ledger\.map\(\(e\) => \{ const g = e\.garage_id \? null : mergedGarageId\(e\.mechanic_id\)/); assert.match(a, /entries: led\.filter\(\(e\) => e\.garage_id === gid\)/);
   assert.match(a, /\|\| mergedGarageId\(l\.mechanic_id\) === g\.id/); assert.match(a, /Merged into the garage/);

@@ -298,3 +298,7 @@ body.g-dark-bg{background:var(--navy)}
 .g-flow .track-steps li.done i::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .g-flow .track-steps li.now{color:#14295A;font-weight:700}.g-flow .track-steps li.now i{border-color:#F2801F;background:#fde7d2;box-shadow:0 0 0 5px #fde7d2}
 .g-flow .track-steps.closed li{opacity:.55}
+
+.g-est-quote{background:var(--card,#fff);border:1px solid var(--line,#e5e7eb)}
+.g-chg{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--warn-bg,#fff7ed)}
+.g-pend h2{margin:0 0 8px}

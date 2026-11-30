@@ -90,7 +90,16 @@ const slotFeeFor = (l) => (S.leads.some((x) => x.phone === l.phone && x.id !== l
 const isOwner = () => S.me?.role === 'owner';
 const canDelete = () => ['owner', 'admin'].includes(S.me?.role);   // any admin can delete a booking
 // A mechanic who became a garage (same phone number) is the same partner: their jobs, invoices and ledger count under the garage. Nothing in the history is rewritten.
-const mergedGarageId = (mechId) => { const m = mechId ? S.mechanics.find((x) => x.id === mechId) : null; return m && m.converted_to_garage && (S.garageList || []).some((g) => g.id === m.converted_to_garage) ? m.converted_to_garage : null; };
+// A mechanic who is also a garage is ONE partner: by the saved link, else by the same mobile number (last 10 digits).
+const tenDigits = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+const mergedGarageId = (mechId) => {
+  const m = mechId ? S.mechanics.find((x) => x.id === mechId) : null; if (!m) return null;
+  const list = S.garageList || [];
+  if (m.converted_to_garage && list.some((g) => g.id === m.converted_to_garage)) return m.converted_to_garage;
+  const n = tenDigits(m.phone); if (n.length < 10) return null;
+  const g = list.find((x) => !x.deleted_at && tenDigits(x.mobile) === n);
+  return g ? g.id : null;
+};
 
 /* ---------- auth ---------- */
 $('#loginForm').addEventListener('submit', async (e) => {

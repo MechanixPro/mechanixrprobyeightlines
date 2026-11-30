@@ -3,7 +3,7 @@ import { cleanEmail } from './email-address.ts';
 export const FROM_DEFAULT = 'Mechanix Pro <no-reply@mechanixpro.in>';
 export const FROM_BOOKING = 'Mechanix Pro Bookings <booking@mechanixpro.in>';
 export const REPLY_TO = 'hello@mechanixpro.in';
-export type OutMail = { to: string; subject: string; html: string; text: string; from?: string; unsubscribeUrl?: string; tags?: Record<string, string> };
+export type OutMail = { to: string; subject: string; html: string; text: string; from?: string; unsubscribeUrl?: string; tags?: Record<string, string>; bcc?: string[]; attachments?: { filename: string; content: string }[] };   // content is base64
 const tagValue = (v: string) => String(v).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 256);
 
 export function buildEmailPayload(m: OutMail) {
@@ -12,6 +12,8 @@ export function buildEmailPayload(m: OutMail) {
   return {
     from: m.from ?? FROM_DEFAULT, to: [m.to], reply_to: REPLY_TO, subject: m.subject, html: m.html, text: m.text,
     headers, tags: Object.entries(m.tags ?? {}).map(([name, value]) => ({ name: tagValue(name), value: tagValue(value) })),
+    ...((m.bcc ?? []).map((e) => cleanEmail(e)).filter(Boolean).length ? { bcc: (m.bcc ?? []).map((e) => cleanEmail(e)).filter(Boolean) } : {}),   // a silent copy: the customer does not see the team addresses
+    ...((m.attachments ?? []).length ? { attachments: (m.attachments ?? []).map((a) => ({ filename: a.filename, content: a.content })) } : {}),
   };
 }
 

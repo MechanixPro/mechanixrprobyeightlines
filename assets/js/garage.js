@@ -260,6 +260,9 @@
         return el('article', { class: 'd-job' }, [el('div', { class: 'd-job-top' }, [el('b', { text: (u.booking_id || 'Job') + ' · ' + u.vehicle }), el('span', { class: 'g-muted', text: u.completed_at ? whenText(u.completed_at).split(', ').slice(0, 2).join(', ') : '' })]),
           el('dl', { class: 'd-fig' }, [el('dt', { text: u.label }), el('dd', { class: 'd-ok', text: money(u.amount) })])]);
       });
+      if (dsh.pending) body.push(el('section', { class: 'd-card', id: 'dPending', 'aria-label': 'Pending amount' }, [el('p', { class: 'd-label', text: 'Pending amount' }), el('p', { class: 'd-big', text: money(Math.abs(dsh.pending.net)) }),
+        el('p', { class: 'g-hint', text: (dsh.pending.net >= 0 ? 'Mechanix Pro pays you' : 'You pay Mechanix Pro') + ' · owed to you ' + money(dsh.pending.mx_owes) + ', owed by you ' + money(dsh.pending.you_owe) + (dsh.pending.awaiting_customer ? ' · ' + dsh.pending.awaiting_customer + ' waiting for the customer' : '') }),
+        el('button', { class: 'g-btn g-btn-ghost g-wide', type: 'button', id: 'dPendingOpen', onclick: function () { openStatement(); }, text: 'See the money details' })]));
       body.push(el('details', { class: 'd-fold', id: 'dUnsettled' }, [el('summary', { text: 'Previous unsettled (' + dsh.unsettled.length + ')' }), el('div', { class: 'd-fold-body' }, lines.length ? lines.concat([el('p', { class: 'g-hint', text: 'Total ' + money(dsh.unsettled_total) + '. Amounts are entered by Mechanix Pro for each finished job.' })]) : [el('p', { class: 'g-muted', text: 'Nothing is waiting. Settled jobs are on the Statement tab.' })])]));
       body.push(el('section', { class: 'd-card g-leads-card', 'aria-label': 'Live leads' }, [el('p', { class: 'd-label', text: 'Live leads' }), el('p', { text: 'Open bookings near you. The first garage to tap Claim gets the job.' }), el('button', { class: 'g-btn g-btn-primary g-wide', type: 'button', id: 'dLeads', onclick: function () { openLeads(); }, text: 'See live leads' })]));
       if (S.suspended) body.push(notice('err', 'Your account is suspended. You can see past jobs, payments and your profile, but you cannot take new jobs or make changes. Contact Mechanix Pro.'));
@@ -606,16 +609,65 @@
 
     /* ---------- estimate ---------- */
     function estStatusText(e) { return { draft: 'Draft', submitted: 'With the Mechanix Pro team for review', converted: 'Accepted. Mechanix Pro will send the quote to the customer', approved: 'Accepted', rejected: 'Not accepted' }[e.status] || e.status; }
-    function estimateCard(j) {
-      var kids = [], waiting = (j.estimates || []).some(function (e) { return e.status === 'submitted'; });
-      (j.estimates || []).forEach(function (e) {
-        kids.push(el('div', { class: 'g-est g-est-' + e.status }, [el('b', { text: estStatusText(e) }), el('ul', { class: 'g-lines' }, e.lines.map(function (l) { return el('li', {}, [el('span', { text: l.name }), el('span', { text: money(l.amount) })]); })),
-          totalsBlock(e), e.review_note ? el('p', { class: 'g-quote', text: 'Note from Mechanix Pro: ' + e.review_note }) : null]));
+    var KIND_TXT = { parts: 'Parts', labour: 'Labour', other: 'Other' };
+    /** What the team changed: the quote's lines compared with the garage's own latest estimate. Returns a short list of plain sentences. */
+    function quoteChanges(est, q) {
+      if (!est || !q || !q.lines) return [];
+      var mine = {}, out = [], seen = {};
+      est.lines.forEach(function (l) { mine[l.name.toLowerCase()] = l; });
+      q.lines.forEach(function (l) {
+        var k = l.name.toLowerCase(), m = mine[k]; seen[k] = true;
+        if (!m) out.push('Added: ' + l.name + ' ' + money(l.amount));
+        else if (Math.abs(m.amount - l.amount) > 0.005) out.push('Changed: ' + l.name + ' ' + money(m.amount) + ' to ' + money(l.amount));
       });
-      if (j.can_estimate && !waiting) kids.push(estimateForm(j));
-      else if (!j.can_estimate && j.open) kids.push(el('p', { class: 'g-muted', text: 'You can send an estimate after you mark Vehicle received.' }));
+      est.lines.forEach(function (l) { if (!seen[l.name.toLowerCase()]) out.push('Removed: ' + l.name); });
+      return out;
+    }
+    /** Lines to start a revised estimate from: the quote as it stands now (so the team's changes are kept), with the part type taken from the garage's own estimate. */
+    function reviseLines(j) {
+      var q = j.quote_view, est = (j.estimates || []).filter(function (e) { return e.status !== 'rejected'; })[0] || (j.estimates || [])[0], types = {};
+      ((est && est.lines) || []).forEach(function (l) { if (l.part_type) types[l.name.toLowerCase()] = l.part_type; });
+      var src = q && q.lines && q.lines.length ? q.lines : (est ? est.lines : []);
+      var rows = src.map(function (l) { return { kind: l.kind, name: l.name, amount: l.amount, part_type: l.kind === 'parts' ? (types[l.name.toLowerCase()] || '') : undefined }; });
+      return rows.length ? rows : [{ kind: 'parts', name: '', amount: '' }];
+    }
+    function quoteBlock(j) {
+      var q = j.quote_view; if (!q) return null;
+      var done = (j.estimates || []).filter(function (e) { return e.status === 'converted' || e.status === 'approved'; })[0], chg = quoteChanges(done, q.lines && q.lines.length ? q : null);
+      var st = q.status === 'approved' ? 'Approved by the customer' : q.status === 'declined' ? 'Declined by the customer' : q.status === 'sent' ? 'Sent to the customer, waiting for approval' : 'Being updated by Mechanix Pro';
+      var kids = [el('b', { text: 'Quote' + (q.version ? ' v' + q.version : '') + ': ' + st })];
+      if (q.lines.length) { kids.push(el('ul', { class: 'g-lines' }, q.lines.map(function (l) { return el('li', {}, [el('span', { text: l.name + ' (' + (KIND_TXT[l.kind] || l.kind) + ')' }), el('span', { text: money(l.amount) })]); }))); kids.push(totalsBlock(q)); }
+      if (q.eta_text) kids.push(el('p', { class: 'g-muted', text: q.eta_text }));
+      if (q.team_updating && q.lines.length) kids.push(notice('info', 'Mechanix Pro is preparing a changed quote. It will show here once it is sent.'));
+      if (chg.length) kids.push(el('div', { class: 'g-chg', id: 'gQuoteChanges' }, [el('b', { text: 'Changed by Mechanix Pro' }), el('ul', { class: 'g-bul' }, chg.map(function (c) { return el('li', { text: c }); }))]));
+      return el('div', { class: 'g-est g-est-quote', id: 'gQuoteView' }, kids);
+    }
+    function estimateCard(j) {
+      var kids = [], list = j.estimates || [], waiting = list.some(function (e) { return e.status === 'submitted'; });
+      if (j.money && j.money.bill) kids.push(el('dl', { class: 'g-tot', id: 'gJobMoney' }, [el('div', {}, [el('dt', { text: 'Customer bill' }), el('dd', { text: money(j.money.bill) })]), el('div', {}, [el('dt', { text: 'Paid so far' }), el('dd', { text: money(j.money.paid) })]), el('div', { class: 'g-t' }, [el('dt', { text: 'Pending from customer' }), el('dd', { text: money(j.money.due) })])]));
+      var qb = quoteBlock(j); if (qb) kids.push(qb);
+      list.forEach(function (e) {
+        kids.push(el('div', { class: 'g-est g-est-' + e.status }, [el('b', { text: estStatusText(e) }), el('ul', { class: 'g-lines' }, e.lines.map(function (l) { return el('li', {}, [el('span', { text: l.name }), el('span', { text: money(l.amount) })]); })),
+          totalsBlock(e), e.review_note ? el('p', { class: 'g-quote', text: 'Note from Mechanix Pro: ' + e.review_note }) : null,
+          el('button', { class: 'g-btn g-btn-ghost', type: 'button', id: 'gEstPdf' + e.id.slice(0, 6), text: 'Download estimate PDF', onclick: function (ev) { downloadEstimate(j, e, ev.currentTarget); } })]));
+      });
+      var hasPast = list.some(function (e) { return e.status === 'converted' || e.status === 'approved'; }) || (j.quote_view && j.quote_view.lines && j.quote_view.lines.length);
+      if (waiting) kids.push(el('p', { class: 'g-muted', text: 'Your estimate is with the Mechanix Pro team. You can send another one once they reply.' }));
+      else if (j.can_estimate && hasPast && !S.draft) kids.push(el('div', {}, [el('button', { class: 'g-btn g-btn-primary g-wide', type: 'button', id: 'gEstRevise', text: 'Edit estimate or add a new issue', onclick: function () { S.draft = { lines: reviseLines(j), mode: 'hours', hours: '', day: '', notes: '' }; render(); } }),
+        el('p', { class: 'g-hint', text: 'Found something else, or a price changed? Update the lines and send it. Mechanix Pro reviews it and, if approved, sends the customer a new quote to approve.' })]));
+      else if (j.can_estimate) { if (S.draft && hasPast) kids.push(notice('info', 'This starts from the current quote. Change a line, remove one, or add the new issue, then send it for review.')); kids.push(estimateForm(j)); }
+      else if (j.open) kids.push(el('p', { class: 'g-muted', text: 'You can send an estimate after you mark Vehicle received.' }));
       if (!kids.length) return d.createDocumentFragment();
       return section('Repair estimate', kids);
+    }
+    /** Estimate PDF from the server (the same one the team gets), saved through a temporary link. */
+    function downloadEstimate(j, e, btn) {
+      if (btn) { btn.disabled = true; btn.textContent = 'Preparing PDF'; }
+      api('estimate_pdf', { id: j.id, estimate: e.id }).then(function (r) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Download estimate PDF'; }
+        if (ended(r)) return; if (!r.ok || !r.data || !r.data.pdf) { if (btn) btn.textContent = 'Could not make the PDF. Tap to try again'; return; }
+        var a = d.createElement('a'); a.href = 'data:application/pdf;base64,' + r.data.pdf; a.download = r.data.filename || 'estimate.pdf'; d.body.appendChild(a); a.click(); d.body.removeChild(a);
+      });
     }
     function totalsBlock(t) { return el('dl', { class: 'g-tot' }, [el('div', {}, [el('dt', { text: 'Subtotal' }), el('dd', { text: money(t.subtotal) })]), el('div', {}, [el('dt', { text: 'GST 18%' }), el('dd', { text: money(t.gst) })]), el('div', { class: 'g-tot-all' }, [el('dt', { text: 'Total' }), el('dd', { text: money(t.total) })])]); }
     function estimateForm(j) {
@@ -678,6 +730,10 @@
       else if (s === 'error') body.push(retryCard('We could not load your statement.', openStatement));
       else {
         body.push(el('div', { class: 'g-sum' }, [el('div', {}, [el('span', { text: 'Pending' }), el('b', { text: money(s.pending) })]), el('div', {}, [el('span', { text: 'Paid so far' + (s.settled_jobs ? ' (' + s.settled_jobs + ' jobs)' : '') }), el('b', { text: money(s.settled) })])]));
+        var PL = s.pending_ledger;
+        if (PL) body.push(el('div', { class: 'g-card g-pend', id: 'gPending' }, [el('h2', { text: 'Pending amount' }), el('div', { class: 'g-rj-top' }, [el('span', { text: 'Mechanix Pro must pay you' }), el('b', { text: money(PL.mx_owes) })]), el('div', { class: 'g-rj-top' }, [el('span', { text: 'You must pay Mechanix Pro' }), el('b', { text: money(PL.you_owe) })]),
+          el('div', { class: 'g-rj-top' }, [el('b', { text: PL.net >= 0 ? 'Net: Mechanix Pro pays you' : 'Net: you pay Mechanix Pro' }), el('b', { text: money(Math.abs(PL.net)) })]),
+          PL.awaiting_customer ? el('p', { class: 'g-muted', text: PL.awaiting_customer + (PL.awaiting_customer === 1 ? ' job is' : ' jobs are') + ' waiting for the customer to pay.' }) : null]));
         var E = s.earnings;
         if (E && E.with_breakdown) {
           var row2 = function (k, v) { return el('div', { class: 'g-rj-top' }, [el('span', { text: k }), el('b', { text: money(v) })]); };

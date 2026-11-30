@@ -7,12 +7,14 @@ import { DESK_TEMPLATES } from './desk-templates.ts';
 import { teamEmails } from './desk-notify.ts';
 import { paidConfirmation, feeReceipt, quoteMail, etaChanged, mechanicOnTheWay } from './email-templates.ts';
 import { COMPANY } from './company.ts';
+import { estimatePdf, base64 } from './estimate-pdf.ts';
+import { estimateDocFrom } from './estimate-doc.ts';
 import { gstSplit } from './confirm-fee.ts';
 import { discountedQuote } from './collect-payment.ts';
 import { formatWhen } from './when.ts';
 import { idParam } from './booking-id.ts';
 import { deliver, deliverAll, dueKinds, olderThan, teamPaidMessage, teamNudgeMessage, teamIssueMessage, type Kind, type Result, type Store } from './notify.ts';
-import { teamGarageMessage } from './garage.ts';
+import { teamGarageMessage, type EstimateDetail } from './garage.ts';
 import { deliveryUpdate, approvalReceived } from './email-templates.ts';
 import { sendSmart, sendTemplate, whatsappReady, TPL } from './whatsapp.ts';
 import { deliveryText, approvalText, approvalState } from './lifecycle.ts';
@@ -53,9 +55,9 @@ async function contextOf(db: Db, lead: any): Promise<Ctx> {
   };
 }
 
-async function mailTo(db: Db, leadId: string, to: string | null, template: string, mail: { subject: string; html: string; text: string }): Promise<Result> {
+async function mailTo(db: Db, leadId: string, to: string | null, template: string, mail: { subject: string; html: string; text: string }, extra: { bcc?: string[]; attachments?: { filename: string; content: string }[] } = {}): Promise<Result> {
   if (!to) return { ok: false, skipped: true, error: 'no email address' };
-  const r = await sendEmail({ to, subject: mail.subject, html: mail.html, text: mail.text, from: FROM_BOOKING, tags: { template } });
+  const r = await sendEmail({ to, subject: mail.subject, html: mail.html, text: mail.text, from: FROM_BOOKING, tags: { template }, ...extra });
   await db.from('email_log').insert({ lead_id: leadId, to_email: to, template, status: r.ok ? 'sent' : r.skipped ? 'skipped' : 'failed', provider_id: r.id ?? null, error: r.error ?? null }).then(() => {}, () => {});
   return { ok: r.ok, skipped: r.skipped, error: r.error };
 }
@@ -89,11 +91,11 @@ async function teamRecipients(db: Db): Promise<string[]> {
   const extra = await getSetting<string[]>(db, 'lead_alert_emails', []);
   return [...new Set([...(Array.isArray(extra) ? extra : []), ...(await teamEmails(db))].map((e) => String(e).trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)))];
 }
-async function mailTeam(db: Db, m: { subject: string; text: string; html: string }, template: string): Promise<Result> {
+async function mailTeam(db: Db, m: { subject: string; text: string; html: string }, template: string, attachments?: { filename: string; content: string }[]): Promise<Result> {
   const to = await teamRecipients(db);
   if (!to.length) return { ok: false, skipped: true, error: 'no team email addresses are set' };
   let sent = 0, last = '';
-  for (const addr of to) { const r = await sendEmail({ to: addr, subject: m.subject, html: m.html, text: m.text, from: FROM_DESK, tags: { template } }); if (r.ok) sent++; else last = r.error ?? 'failed'; }
+  for (const addr of to) { const r = await sendEmail({ to: addr, subject: m.subject, html: m.html, text: m.text, from: FROM_DESK, tags: { template }, ...(attachments && attachments.length ? { attachments } : {}) }); if (r.ok) sent++; else last = r.error ?? 'failed'; }
   return sent > 0 ? { ok: true } : { ok: false, error: last || 'no email was sent' };
 }
 const sendTeamPaid = (db: Db, c: Ctx) => (): Promise<Result> => mailTeam(db, teamPaidMessage({ bookingId: c.lead.booking_id, vehicle: c.lead.vehicle ?? 'bike', area: c.lead.area, pincode: c.lead.pincode, whenText: c.whenText, amount: Number(c.lead.confirm_fee), deskUrl: deskUrl() }), 'team_paid');
@@ -118,13 +120,23 @@ export async function resendKind(db: Db, leadId: string, kind: Kind): Promise<st
 }
 
 /* ---------- quote and delivery messages (sent by quote-send) ---------- */
+/** The estimate PDF attached to the customer's quote email, and a silent copy (bcc) to the team, so the admin sees exactly what the customer got. A failure here never stops the email. */
+async function quoteExtras(db: Db, lead: any, q: any, c: Ctx, version: number): Promise<{ bcc?: string[]; attachments?: { filename: string; content: string }[] }> {
+  try {
+    const { data: ga } = await db.from('garage_assignments').select('garage_id').eq('lead_id', lead.id).neq('status', 'cancelled').order('assigned_at', { ascending: false }).limit(1).maybeSingle();
+    const { data: g } = (ga as any)?.garage_id ? await db.from('garages').select('name').eq('id', (ga as any).garage_id).maybeSingle() : { data: null };
+    const doc = estimateDocFrom({ lead, q: { ...q, version }, vehicle: c.vehicleName, service: c.service, garage: (g as any)?.name ?? null });
+    const team = await teamRecipients(db).catch(() => [] as string[]);
+    return { attachments: [{ filename: `Estimate-${String(lead.booking_id ?? lead.ref ?? 'booking').replace(/[^A-Za-z0-9-]/g, '')}${version > 1 ? '-v' + version : ''}.pdf`, content: base64(estimatePdf(doc)) }], ...(team.length ? { bcc: team } : {}) };
+  } catch (e) { console.error('quote pdf', (e as Error).message); return {}; }
+}
 export async function sendQuoteMessages(db: Db, leadId: string, version: number, revised: boolean, force = false, only: 'quote_email' | 'quote_whatsapp' | null = null): Promise<Record<string, string>> {
   const { data: lead } = await db.from('leads').select('*').eq('id', leadId).maybeSingle();
   const { data: q0 } = await db.from('job_quotes').select('*').eq('lead_id', leadId).eq('version', version).maybeSingle();
   if (!lead || !q0) return { error: 'not found' };
   const q = discountedQuote(q0, lead);
   const c = await contextOf(db, lead);
-  const email = async (): Promise<Result> => mailTo(db, leadId, c.email, 'quote', quoteMail({ ...siteInfo(), name: lead.name, ref: lead.booking_id ?? null, version, lines: q.lines, subtotal: Number(q.subtotal), discount: Number(q.discount) || 0, gst: Number(q.gst), total: Number(q.total), feeCredit: Number(q.fee_credit), balance: Number(q.balance), etaText: q.eta_text, trackUrl: c.trackUrl, revised }));
+  const email = async (): Promise<Result> => mailTo(db, leadId, c.email, 'quote', quoteMail({ ...siteInfo(), name: lead.name, ref: lead.booking_id ?? null, version, lines: q.lines, subtotal: Number(q.subtotal), discount: Number(q.discount) || 0, gst: Number(q.gst), total: Number(q.total), feeCredit: Number(q.fee_credit), balance: Number(q.balance), etaText: q.eta_text, trackUrl: c.trackUrl, revised }), await quoteExtras(db, lead, q, c, version));
   // The existing "Quote ready" template (mxp_quote_ready_v2): first name, booking, total. The itemised quote and the approval link are in the email and on the tracking page.
   const wa = async (): Promise<Result> => {
     if (!lead.consent_whatsapp || lead.opted_out) return { ok: false, skipped: true, error: 'customer did not agree to WhatsApp updates' };
@@ -199,12 +211,22 @@ export async function notifyTeamIssue(db: Db, leadId: string, n: number, categor
   } catch (e) { console.error('notifyTeamIssue', (e as Error).message); return 'failed'; }
 }
 /** A partner garage sent an estimate (n = its number for this job) or marked the vehicle ready: one team email each, logged in booking_notifications. No customer name or number. Never throws. */
-export async function notifyTeamGarage(db: Db, leadId: string, kind: 'estimate' | 'ready', n: number, garageName: string, total?: number): Promise<string> {
+/** The garage's estimate as a PDF for the team email. Never throws: without it the email still goes, with every line in the body. */
+export async function estimateAttachment(db: Db, lead: any, d: EstimateDetail, garageName: string, n: number): Promise<{ filename: string; content: string }[] | undefined> {
   try {
-    const { data: lead } = await db.from('leads').select('booking_id,vehicle').eq('id', leadId).maybeSingle();
+    const [{ data: bike }, { data: svc }] = await Promise.all([lead.bike_id ? db.from('bikes').select('brand,model').eq('id', lead.bike_id).maybeSingle() : Promise.resolve({ data: null }), lead.service_id ? db.from('services').select('name').eq('id', lead.service_id).maybeSingle() : Promise.resolve({ data: null })]);
+    const b: any = bike, vehicle = b ? [b.brand && b.brand !== 'Other' ? b.brand : '', b.model].filter(Boolean).join(' ') : null;
+    const doc = estimateDocFrom({ lead, q: { lines: d.lines, subtotal: d.subtotal, gst: d.gst, total: d.total, eta_text: d.day ? 'Return by ' + d.day + (d.hours ? ', about ' + d.hours + ' hours of work' : '') : d.hours ? 'About ' + d.hours + ' hours of work' : null, notes: d.notes, version: Math.max(1, n || 1), created_at: new Date().toISOString() }, vehicle, service: (svc as any)?.name ?? null, garage: garageName });
+    return [{ filename: `Garage-estimate-${String(lead.booking_id ?? lead.ref ?? 'booking').replace(/[^A-Za-z0-9-]/g, '')}-v${Math.max(1, n || 1)}.pdf`, content: base64(estimatePdf(doc)) }];
+  } catch (e) { console.error('garage estimate pdf', (e as Error).message); return undefined; }
+}
+export async function notifyTeamGarage(db: Db, leadId: string, kind: 'estimate' | 'ready', n: number, garageName: string, total?: number, detail?: EstimateDetail): Promise<string> {
+  try {
+    const { data: lead } = await db.from('leads').select('id,ref,name,booking_id,vehicle,bike_id,service_id').eq('id', leadId).maybeSingle();
     if (!lead) return 'not found';
     const k = (kind === 'ready' ? 'team_garage_ready' : `team_garage_estimate:${Math.max(1, Math.min(999, n || 1))}`) as Kind;
-    return await deliver(dbStore(db), leadId, k, () => mailTeam(db, teamGarageMessage(kind, { bookingId: lead.booking_id, vehicle: lead.vehicle ?? 'bike', garageName, total, deskUrl: deskUrl() }), 'team_garage'));
+    const attachments = kind === 'estimate' && detail?.lines?.length ? await estimateAttachment(db, lead, detail, garageName, n) : undefined;
+    return await deliver(dbStore(db), leadId, k, () => mailTeam(db, teamGarageMessage(kind, { bookingId: lead.booking_id, vehicle: lead.vehicle ?? 'bike', garageName, total, deskUrl: deskUrl(), detail }), 'team_garage', attachments));
   } catch (e) { console.error('notifyTeamGarage', (e as Error).message); return 'failed'; }
 }
 

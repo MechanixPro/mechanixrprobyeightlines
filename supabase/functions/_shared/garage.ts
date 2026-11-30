@@ -203,12 +203,25 @@ export const LOGIN_MESSAGE: Record<string, string> = {
 };
 
 /* ---------- team alerts and the customer line (no names, no numbers) ---------- */
-export function teamGarageMessage(kind: 'estimate' | 'ready', d: { bookingId?: string | null; vehicle: string; garageName: string; total?: number; deskUrl: string }) {
+export type EstimateDetail = { lines: { kind: string; name: string; amount: number; part_type?: string }[]; subtotal?: number; gst?: number; total?: number; hours?: number | null; day?: string | null; notes?: string | null };
+export function teamGarageMessage(kind: 'estimate' | 'ready', d: { bookingId?: string | null; vehicle: string; garageName: string; total?: number; deskUrl: string; detail?: EstimateDetail }) {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
   const ref = d.bookingId ?? 'Booking', line = kind === 'estimate'
     ? `${ref} (${d.vehicle.toUpperCase()}): partner garage ${d.garageName} sent a repair estimate${d.total != null ? ` of Rs ${d.total} incl. GST` : ''}. Review it in the desk.`
     : `${ref} (${d.vehicle.toUpperCase()}): partner garage ${d.garageName} marked the vehicle ready for return.`;
-  return { subject: kind === 'estimate' ? `Garage estimate to review${d.bookingId ? ' ' + d.bookingId : ''}` : `Garage says ready${d.bookingId ? ' ' + d.bookingId : ''}`, text: `${line}\nOpen: ${d.deskUrl}`, html: `<p>${esc(line)}</p><p><a href="${esc(d.deskUrl)}">Open the desk</a></p>` };
+  const subject = kind === 'estimate' ? `Garage estimate to review${d.bookingId ? ' ' + d.bookingId : ''}` : `Garage says ready${d.bookingId ? ' ' + d.bookingId : ''}`;
+  const dt = kind === 'estimate' ? d.detail : undefined;
+  if (!dt || !dt.lines?.length) return { subject, text: `${line}\nOpen: ${d.deskUrl}`, html: `<p>${esc(line)}</p><p><a href="${esc(d.deskUrl)}">Open the desk</a></p>` };
+  // The whole estimate, not just the total: every line, the GST, the hours and the return day. The same estimate is attached as a PDF.
+  const rs = (n: number) => 'Rs ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const KIND: Record<string, string> = { parts: 'Parts', labour: 'Labour', other: 'Other' };
+  const lineText = (l: { kind: string; name: string; amount: number; part_type?: string }) => `${l.name} (${KIND[l.kind] ?? l.kind}${l.part_type ? ', ' + l.part_type : ''}): ${rs(l.amount)}`;
+  const tail = [dt.subtotal != null ? `Subtotal (before GST): ${rs(dt.subtotal)}` : '', dt.gst != null ? `GST: ${rs(dt.gst)}` : '', dt.total != null ? `Total: ${rs(dt.total)}` : ''].filter(Boolean);
+  const extra = [dt.hours ? `Estimated work: ${dt.hours} hours` : '', dt.day ? `Return day: ${dt.day}` : '', dt.notes ? `Garage note: ${dt.notes}` : ''].filter(Boolean);
+  const text = `${line}\n\n${dt.lines.map(lineText).join('\n')}\n\n${tail.join('\n')}${extra.length ? '\n\n' + extra.join('\n') : ''}\n\nThe estimate is attached as a PDF.\nOpen: ${d.deskUrl}`;
+  const row = (l: { kind: string; name: string; amount: number; part_type?: string }) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e5e7eb">${esc(l.name)} <span style="color:#64748b;font-size:12px">${esc(KIND[l.kind] ?? l.kind)}${l.part_type ? ', ' + esc(l.part_type) : ''}</span></td><td align="right" style="padding:6px 0;border-bottom:1px solid #e5e7eb;white-space:nowrap">${esc(rs(l.amount))}</td></tr>`;
+  const html = `<p>${esc(line)}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font:14px system-ui,sans-serif;max-width:560px">${dt.lines.map(row).join('')}</table><p style="font:14px system-ui,sans-serif">${tail.map(esc).join('<br>')}</p>${extra.length ? `<p style="font:14px system-ui,sans-serif">${extra.map(esc).join('<br>')}</p>` : ''}<p>The estimate is attached as a PDF.</p><p><a href="${esc(d.deskUrl)}">Open the desk</a></p>`;
+  return { subject, text, html };
 }
 /** What the customer's tracking page says while the vehicle is with a partner garage. No garage name or address. */
 export function partnerGarageLine(status: string | null | undefined): { line: string; detail: string } | null {
@@ -259,4 +272,16 @@ export function cleanCancelReason(raw: unknown): { ok: true; value: string } | {
   const m = /^Other:\s*(.*)$/s.exec(t);
   if (m && m[1].trim().length >= 10) return { ok: true, value: 'Other: ' + m[1].trim() };
   return { ok: false, error: m ? 'Write the issue in at least 10 characters.' : 'Choose a reason, or choose Other and write the issue.' };
+}
+
+/** The latest quote for a booking as the garage may see it: the lines, the totals and whether the customer has approved. A draft only says the team is changing it (its lines are not shown until sent). */
+export function garageQuoteView(rows: Record<string, any>[]) {
+  const list = Array.isArray(rows) ? rows : [], sent = list.find((q) => q && q.status !== 'draft'), draft = list.find((q) => q && q.status === 'draft');
+  if (!sent && !draft) return null;
+  const lines = sent ? (Array.isArray(sent.lines) ? sent.lines : []).slice(0, 30).map((l: any) => ({ kind: ['parts', 'labour', 'other'].includes(l?.kind) ? l.kind : 'other', name: String(l?.name ?? '').slice(0, 80), amount: Number(l?.amount) || 0 })) : [];
+  return {
+    version: sent ? Number(sent.version) || 1 : null, status: sent ? (['sent', 'approved', 'declined'].includes(sent.status) ? sent.status : 'sent') : 'draft', lines,
+    subtotal: sent ? Number(sent.subtotal) || 0 : null, gst: sent ? Number(sent.gst) || 0 : null, total: sent ? Number(sent.total) || 0 : null, eta_text: sent ? scrubText(sent.eta_text, 120) : null,
+    team_updating: !!draft && (!sent || Number(draft.version) > Number(sent.version)),
+  };
 }
