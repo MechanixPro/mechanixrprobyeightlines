@@ -34,6 +34,6 @@ test('balanceOpen: paid by the desk with nothing recorded is settled; a partial 
 });
 test('Admin "Take a payment" and the Crew "Custom amount link" respect it', () => {
   assert.match(src('admin/admin.js'), /balanceOpen\(l, /);
-  assert.match(src('crm/crm.js'), /!flowPaid\(l\)\s*&&\s*!\['lost', 'junk'\]\.includes\(l\.status\) \? '<button class="btn ghost" type="button" data-act="payLink"/);
+  assert.match(src('crm/crm.js'), /!flowPaid\(l\)\s*&&\s*!\['lost', 'junk'\]\.includes\(l\.status\) \? '<button class="btn wa" type="button" data-act="payLink"/);
   assert.equal(src('admin/flow-rules.js'), src('crm/flow-rules.js'));
 });
