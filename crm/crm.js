@@ -3,7 +3,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { nextAction, stepGuard, lostReasonCheck, callQueue, vehicleOf, VEHICLE_LABEL, canSetVehicle, bookingLabel, idOr, canConfirmBooking, confirmBlockReason, canMarkJunk, canRestoreJunk, hasPii, OPEN, BOOKED, STATUS_LABEL, LOST_REASONS, SOURCE_LABEL, KIND_LABEL, sourceName, nextStatuses, validateLog, followUpPresets, localInputValue, telUrl, waUrl, firstMessage, ago, timerInfo, targetPercent, parseContacts, techJobMessage, unstaffedSoon, rankTechs, moveCheck, handoverStatus, canSendHandoverCode, handoverMessage, HANDOVER_KIND_LABEL } from './crm-rules.js';
 import { vehicleTag, stepper, setClient, rpc, $, $$, esc, rupee, when, toast, clean, debounce, modal, field, confirmBox, SLOTS } from './ui.js';
-import { tellUrl, customerDetailsMessage } from './tell-mechanic.js';
+import { tellUrl, customerDetailsMessage, partnerDetailsMessage } from './tell-mechanic.js';
 import * as dashboard from './pages/dashboard.js';
 import * as leads from './pages/leads.js';
 import * as webleads from './pages/webleads.js';
@@ -409,7 +409,7 @@ function renderSheet() {
       ${canConfirmBooking(l, { canCreate: can('create_bookings'), userId: S.me.user_id, boss: canTech() }) ? '<button class="btn primary" type="button" data-act="confirmBooking">Confirm booking</button>' : ''}
       ${can('edit_leads') && mineOrBoss && !l.crm_won_at && !['lost', 'junk'].includes(l.status) ? '<button class="btn" type="button" data-act="editBooking">Edit booking</button>' : ''}
       ${l.mechanic_phone && canAct && l.status !== 'lost' ? `<button class="btn wa" type="button" data-act="sendJob">Send job to ${esc(String(l.mechanic_name || 'technician').split(' ')[0])}</button>` : ''}
-      ${detailsShare(l)}
+      ${detailsShare(l)}${doneShares(l)}
       ${can('assign_leads') && !flowPaid(l) && !['lost', 'junk'].includes(l.status) ? '<button class="btn wa" type="button" data-act="payLink">Share payment link on WhatsApp</button>' : ''}
       ${can('create_tickets') ? '<button class="btn ghost" type="button" data-act="ticket">Raise a ticket</button>' : ''}
       ${canMarkJunk(l, S.me.is_admin) ? '<button class="btn ghost" type="button" data-act="junkOpen">Mark as junk</button>' : ''}${canRestoreJunk(l, S.me.is_admin) ? '<button class="btn" type="button" data-act="junkRestore">Restore</button>' : ''}</div>
@@ -597,6 +597,26 @@ async function saveConfirm(f, body) {
 }
 /* ---------- after a move: send the job to the technician ---------- */
 // Share the booking details with the customer on WhatsApp (wa.me, opens the chat with the text ready; no phone or street address in the text).
+// Booked or finished booking: share the details with the technician (wa.me), and on a Done booking with a balance, ask the customer to pay it with a payment link.
+function doneShares(l) {
+  if (!BOOKED.includes(l.status)) return '';
+  const m0 = S.money || {}, total = m0.invoice_total != null ? Number(m0.invoice_total) : null, got = Number(m0.paid) || 0, left = total != null ? Math.max(0, total - got) : 0;
+  const pName = l.mechanic_name || l.garage_name || '';
+  const url = l.mechanic_phone ? tellUrl(l.mechanic_phone, partnerDetailsMessage({ name: pName, bookingId: l.booking_id, service: l.service_name, bike: l.bike, area: l.area, date: l.preferred_date, total, paid: got, left })) : null;
+  const partner = url ? `<a class="btn wa" target="_blank" rel="noopener" data-share="partner" href="${esc(url)}">Share details with ${esc(String(pName).split(' ')[0])}</a>`
+    : (pName ? '<span class="tiny muted">The number for ' + esc(pName) + ' is in Admin, so the details cannot be shared from here.</span>' : '<span class="tiny muted">No technician or garage yet, so there is nobody to share the details with.</span>');
+  const ask = l.status === 'completed' && left > 0.5 && (can('assign_leads') || can('send_payment_link')) ? `<button class="btn primary" type="button" data-act="askPay" data-left="${Math.ceil(left)}">Ask for payment, ${rupee(Math.ceil(left))}</button>` : '';
+  return partner + ask;
+}
+async function askPay(btn) {
+  const l = S.detail && S.detail.lead, amount = parseInt(btn && btn.dataset ? btn.dataset.left : '', 10);
+  if (!l || !(amount > 0)) return toast('Nothing is left to pay', true);
+  const { data, error } = await sb.functions.invoke('desk-payment-link', { body: { lead_id: l.id, amount, send_whatsapp: false } });
+  if (error || data?.error) { let msg = data?.error; if (!msg && error?.context?.json) { try { msg = (await error.context.json()).error; } catch (x) { /* ignore */ } } return toast('Could not create the payment link: ' + (msg || 'try again'), true); }
+  const wa = data.whatsapp_text ? tellUrl(l.phone, data.whatsapp_text) : null;
+  if (wa) { const w = window.open(wa, '_blank', 'noopener'); toast(w ? 'Payment link ready. WhatsApp is open with the message.' : 'Payment link ready. Open the lead again and tap Share payment link on WhatsApp.'); } else toast('Payment link created, but there is no phone to message.', true);
+  await afterChange(false);
+}
 function detailsShare(l) {
   if (['lost', 'junk'].includes(l.status)) return '';
   const url = tellUrl(l.phone, customerDetailsMessage({ name: l.name, bookingId: l.booking_id, service: l.service_name, bike: l.bike, area: l.area, date: l.preferred_date, slot: l.preferred_slot }));
@@ -717,6 +737,7 @@ document.addEventListener('click', async (e) => {
     if (act === 'chatRefresh') { await refreshChat(true); return toast('Checked.'); }
     if (act === 'tplFollowup') return await sendTemplate('followup');
     if (act === 'tplRating') return await sendTemplate('rating');
+    if (act === 'askPay') return await askPay(b);
     if (act === 'payLink') return sendPaymentLink(ctx, S.detail.lead, () => afterChange(false));
     if (act === 'ticket') { const l = S.detail.lead; const { newTicket } = tickets; return newTicket(ctx, { lead: l.id, title: 'Issue with ' + l.name + (bookingLabel(l) ? ' (' + bookingLabel(l) + ')' : '') }); }
     if (act === 'won') return await saveOutcome('won');

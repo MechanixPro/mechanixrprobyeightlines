@@ -58,3 +58,9 @@ test('the Done booking has the partner share and the Ask for payment button', ()
   assert.match(a, /data-share="partner"/); assert.match(a, /data-act="askPay"/); assert.match(a, /async askPay\(btn\)/);
   assert.equal(src('admin/tell-mechanic.js'), src('crm/tell-mechanic.js'));
 });
+
+test('Crew has the same Done buttons: share with the technician and Ask for payment', () => {
+  const c = src('crm/crm.js');
+  assert.match(c, /data-share="partner"/); assert.match(c, /data-act="askPay"/); assert.match(c, /act === 'askPay'/); assert.match(c, /doneShares\(l\)/);
+  assert.match(c, /desk-payment-link', \{ body: \{ lead_id: l\.id, amount, send_whatsapp: false/);
+});
