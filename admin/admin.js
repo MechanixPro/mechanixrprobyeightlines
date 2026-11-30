@@ -159,7 +159,8 @@ async function boot() {
 const RT = { last: 0, timer: null };
 async function rtRefresh() {
   RT.timer = null; RT.last = Date.now();
-  await loadLeads(); if (!['prices', 'settings', 'offers', 'homeimgs'].includes(S.tab)) render(); if (S.open) openLead(S.open, true);
+  await Promise.all([loadLeads(), loadPeople().catch(() => {})]);   // customers too: an address changed in Crew lives on the customer record
+  if (!['prices', 'settings', 'offers', 'homeimgs'].includes(S.tab)) render(); if (S.open) openLead(S.open, true);
 }
 function rtKick() {
   if (document.hidden || RT.timer) return;
@@ -223,7 +224,7 @@ async function loadGarageState() {
     S.garagePick = (pick || []).filter((g) => g.status !== 'paused');
     try { const own = new Map(((await adminRpc('admin_lead_owners')) || []).map((r) => [r.lead_id, r.owner_name])); [S.leads, S.junkLeads || []].forEach((rows) => rows.forEach((l) => { l.owner_name = own.get(l.id) || null; })); } catch { /* function not installed yet: cards simply show no owner */ }
     [S.leads, S.junkLeads || []].forEach((rows) => rows.forEach((l) => { const r = by.get(l.id); l.garage_id = r ? r.garage_id : null; l.garage_name = r ? r.garage : null; }));
-    try { const ids = [...new Set([...by.values()].map((r) => r.garage_id).filter(Boolean))]; if (ids.length) { const { data: gm } = await sb.from('garages').select('id,mobile').in('id', ids); const mob = new Map((gm || []).map((g) => [g.id, g.mobile])); S.leads.forEach((l) => { l.garage_mobile = l.garage_id ? (mob.get(l.garage_id) || null) : null; }); } } catch { /* the share button then says there is no number */ }
+    try { const ids = [...new Set([...by.values()].map((r) => r.garage_id).filter(Boolean))]; if (ids.length) { const { data: gm } = await sb.rpc('admin_garage_phones', { p_ids: ids }); const mob = new Map((gm || []).map((g) => [g.id, g.mobile])); S.leads.forEach((l) => { l.garage_mobile = l.garage_id ? (mob.get(l.garage_id) || null) : null; }); } } catch { /* the share button then says there is no number */ }
   } catch (e) { console.error('garage state', e); }
 }
 async function loadInvoices() {

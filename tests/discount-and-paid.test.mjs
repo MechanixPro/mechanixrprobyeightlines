@@ -107,3 +107,11 @@ test('the payment link message carries the full commission details, and the card
   assert.match(a, /data-act="statementPdf"/); assert.match(a, /Send payment link with these details/);
   assert.match(a, /l\.garage_mobile, shareHref/);   // the garage details go straight to the garage, not to a blank WhatsApp
 });
+
+test('an address changed in Crew reaches the customer record Admin reads, and admins can read a garage number', () => {
+  const m = src('supabase/migrations/20270157000000_address_sync_garage_phones.sql');
+  assert.match(m, /update public\.customers set\s+address = case when p \? 'address'/); assert.match(m, /function public\.admin_garage_phones/); assert.match(m, /public\.is_admin\(\) or public\.is_owner\(\)/);
+  const a = src('admin/admin.js');
+  assert.match(a, /sb\.rpc\('admin_garage_phones'/); assert.doesNotMatch(a, /from\('garages'\)\.select\('id,mobile'\)/);
+  assert.match(a, /loadPeople\(\)\.catch/);
+});
