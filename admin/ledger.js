@@ -57,7 +57,7 @@ export function jobAccount({ invoice, entries = [], mechanic = null, now = Date.
   const overdue = outstanding > EPS && now - new Date(invoice.issued_at).getTime() > overdueDays * 864e5;
   return {
     lead_id: invoice.lead_id, ref: invoice.ref, number: invoice.number, issuedAt: invoice.issued_at, customer: invoice.customer_name, phone: invoice.customer_phone || null, hasGst: !!invoice.has_gst, gstRate: invoice.gst_rate,
-    mechanicId: invoice.mechanic_id || (mechanic && mechanic.id) || null, mechanicName: invoice.mechanic_name || (mechanic && mechanic.name) || (garage ? invoice.garage_name || 'the garage' : null), partnerKind: garage ? 'garage' : hasMech ? 'mechanic' : null,
+    mechanicId: (mechanic && mechanic.kind === 'garage') ? mechanic.id : (invoice.mechanic_id || (mechanic && mechanic.id) || null), mechanicName: invoice.mechanic_name || (mechanic && mechanic.name) || (garage ? invoice.garage_name || 'the garage' : null), partnerKind: garage ? 'garage' : hasMech ? 'mechanic' : null,
     service, gst, total, mechanicPct: pct, commissionAdjust: r2(adjust), jobPlace: invoice.job_place || 'doorstep', adjustNote: invoice.commission_note || '', companyPct: 100 - pct, earningsTotal, companyShareTotal,
     byChannel, collected, outstanding, credit, writtenOff: r2(writtenOff), gatewayFees: r2(gatewayFees),
     payoutObligation, inHand, remitObligation, remitAllocated: r2(allocated.remit || 0), payoutAllocated: r2(allocated.payout || 0), remitDue, payoutDue,

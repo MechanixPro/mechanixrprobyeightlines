@@ -175,7 +175,7 @@
   var QTXT = { sent: 'The quote was sent. Waiting for the customer to approve.', declined: 'The customer declined the quote. Do not start.', approved: 'The customer approved the quote.' };
   var vbtn = function (act, label, extra, cls) { return '<button class="btn ' + (cls || 'btn-primary') + ' wide" type="button" data-v="' + act + '"' + (extra || '') + '>' + label + '</button>'; };
   var renderVisit = function (d) {
-    var what = d.vehicle === 'car' ? 'car' : 'bike', st = d.stage, h = '<h2 class="job-h">Visit</h2><div class="card job-step">';
+    var what = d.vehicle === 'car' ? 'car' : 'bike', st = d.stage, h = (window.MXP_JOBFLOW ? '<div class="card job-flow-card">' + window.MXP_JOBFLOW.html(window.MXP_JOBFLOW.visitSteps(d)) + '</div>' : '') + '<h2 class="job-h">Visit</h2><div class="card job-step">';
     if (sharer && sharer.active() && !d.share_ok) sharer.stop('stage');   // code verified or finished: sharing ends by itself
     renderNote(d.customer_note);
     if (!/ready|returned/.test(st || '')) h += navBtn(d.navigate_url);

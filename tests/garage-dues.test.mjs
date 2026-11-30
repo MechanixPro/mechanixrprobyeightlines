@@ -54,3 +54,16 @@ test('Crew has the garage link: dues from the server, the net button, the fixed 
   const m = readFileSync(new URL('../supabase/migrations/20270160000000_crm_garage_dues.sql', import.meta.url), 'utf8');
   assert.match(m, /view_all_leads/); assert.match(m, /manage_technicians/); assert.match(m, /crm_can_see/);
 });
+
+import { packagePriceFor, packageMatrix } from '../admin/package-price.js';
+test('package prices follow the engine size: Full service 1299 up to 149cc, its own price for 150 to 250cc, and 250cc plus the surcharge above', () => {
+  const S = [{ id: 'full', kind: 'service', name: 'Full service', price: 1299 }, { id: 'full250', kind: 'service', name: 'Full service 150-250cc', price: 1799 }, { id: 'basic', kind: 'service', name: 'Basic', price: 599 }, { id: 'bigbike', kind: 'addon', name: 'Big bike surcharge', price: 300 }, { id: 'repair', kind: 'service', name: 'Repair', price: 799 }];
+  assert.equal(packagePriceFor(S, 'full', 'std'), 1299); assert.equal(packagePriceFor(S, 'full', 'mid'), 1799); assert.equal(packagePriceFor(S, 'full', 'big'), 2099);
+  assert.equal(packagePriceFor(S, 'basic', 'mid'), 599, 'no 150-250cc row: the base price'); assert.equal(packagePriceFor(S, 'repair', 'big'), 799, 'only packages change with the size');
+  assert.equal(packagePriceFor([...S, { id: 'full500', kind: 'service', name: 'Full 251-500', price: 2199 }], 'full', 'big'), 2199, 'its own 251-500cc price, no surcharge');
+  assert.equal(packagePriceFor(S, 'nope', 'std'), null);
+  assert.deepEqual(packageMatrix(S).map((r) => [r.id, !!r.mid, !!r.big]), [['basic', false, false], ['full', true, false]]);
+  const a = readFileSync(new URL('../admin/admin.js', import.meta.url), 'utf8'), b = readFileSync(new URL('../crm/pages/booking.js', import.meta.url), 'utf8');
+  assert.match(a, /function refreshPackagePrices\(prefix\)/); assert.match(a, /id="nb-quote"/); assert.match(a, /function tierMatrixCard\(\)/); assert.match(a, /async saveTierPrices\(\)/); assert.match(a, /data-act="saveTierPrices"/);
+  assert.match(b, /const labels = \(\) =>/); assert.match(b, /packagePrice\(cat, sv, eng\)/);
+});

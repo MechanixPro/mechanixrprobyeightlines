@@ -27,14 +27,29 @@ export function partnerLine(i) {
   return `<span class="kv-sub">${i.open} open · ${i.done} done · Earned ${r(i.earned)} · Garage ${i.rate}% · Company ${100 - i.rate}%${i.custom ? '' : ' (standard rate)'}${i.owes > 0.005 ? ' · Owes us ' + r(i.owes) : ''}${i.weowe > 0.005 ? ' · We owe ' + r(i.weowe) : ''}</span><span class="splitbar" role="img" aria-label="Garage ${i.rate} percent, company ${100 - i.rate} percent"><i style="width:${i.rate}%"></i></span>`;
 }
 
-export function listHtml(rows, gone, extra) {
-  const list = (rows || []);
-  const body = list.length ? `<ul class="kv-list">${list.map((g) => `<li class="kv-row"><div class="kv-open"><span class="kv-name">${esc(g.name)}</span>
+/** One mechanic row, in the same style as a garage row: kind label, details, the same figures, and its own buttons. m: { id, name, phone, city, years, certified, active, rate, open, completed, earned, owes, weowe }. */
+export function mechanicRowHtml(m) {
+  const r = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return `<li class="kv-row" data-kind="mechanic" data-q="${esc((m.name + ' ' + (m.phone || '') + ' ' + (m.city || '')).toLowerCase())}"><div class="kv-open"><span class="kv-name">${esc(m.name)} <span class="pill p-info">Mechanic</span>${m.active ? '' : ' <span class="pill off">Inactive</span>'}${m.certified ? ' <span class="pill paid">Certified</span>' : ''}</span>
+      <span class="kv-sub">${esc(m.phone || 'No number')} · ${esc(m.city || 'No area')}${m.years ? ' · ' + esc(m.years) + ' yr' : ''}</span>
+      <span class="kv-sub">${m.open} open · ${m.completed} done · Earned ${r(m.earned)} · Mechanic ${m.rate}% · Company ${100 - m.rate}%${m.owes > 0.005 ? ' · Owes us ' + r(m.owes) : ''}${m.weowe > 0.005 ? ' · We owe ' + r(m.weowe) : ''}</span><span class="splitbar" role="img" aria-label="Mechanic ${m.rate} percent, company ${100 - m.rate} percent"><i style="width:${m.rate}%"></i></span></div>
+      <div class="kv-big-row"><button type="button" class="btn btn-ghost" data-mech="${esc(m.id)}">Open</button><button type="button" class="btn btn-ghost" data-mledger="${esc(m.id)}">Ledger</button></div></li>`;
+}
+
+/** The Partners list: garages and mechanics together, one style. kind: all | garage | mechanic. */
+export function listHtml(rows, gone, extra, mechanics, kind = 'all', query = '') {
+  const garages = (rows || []), mechs = mechanics || [], q = String(query || '').trim().toLowerCase();
+  const showG = kind !== 'mechanic', showM = kind !== 'garage';
+  const gMatch = (g) => !q || [g.name, g.code, g.owner_name, g.mobile, g.pincode].some((v) => String(v || '').toLowerCase().includes(q));
+  const gRow = (g) => `<li class="kv-row" data-kind="garage"><div class="kv-open"><span class="kv-name">${esc(g.name)} <span class="pill paid">Garage</span></span>
       <span class="kv-sub">${esc(g.code || '')} · ${esc(g.owner_name || 'No owner name')} · ${esc(g.mobile || '')} · ${esc(g.pincode || '')} · ${esc(STAGE[g.status] || g.status || '')}</span>${partnerLine(extra && extra(g))}</div>
-      <div class="kv-big-row"><button type="button" class="btn btn-ghost" data-edit="${esc(g.id)}">Edit</button><button type="button" class="btn btn-ghost" data-agree="${esc(g.id)}">Agreement</button><button type="button" class="btn btn-ghost" data-hist="${esc(g.id)}">History</button><button type="button" class="btn btn-ghost" data-split="${esc(g.id)}" data-name="${esc(g.name)}">Revenue split</button><button type="button" class="btn btn-ghost" data-ledger="${esc(g.id)}">Ledger</button><button type="button" class="btn btn-ghost" data-pts="${esc(g.id)}" data-name="${esc(g.name)}">Points</button><button type="button" class="btn danger" data-del="${esc(g.id)}" data-name="${esc(g.name)}">Delete</button></div></li>`).join('')}</ul>`
-    : emptyState({ title: 'No garages yet.', text: 'Tap Add garage to enter one by hand.' });
-  const back = (gone || []).length ? `<details class="gv-gone"><summary>Deleted garages (${gone.length})</summary><ul class="kv-list">${gone.map((g) => `<li class="kv-row"><div class="kv-open"><span class="kv-name">${esc(g.name)}</span><span class="kv-sub">${esc(g.code || '')} · ${esc(g.mobile || '')}</span></div><button type="button" class="btn btn-ghost" data-restore="${esc(g.id)}">Bring back</button></li>`).join('')}</ul></details>` : '';
-  return `<div class="kv-tabs"><button type="button" class="btn primary" data-add>Add garage</button><button type="button" class="btn btn-ghost" data-terms>Agreement terms</button><button type="button" class="btn btn-ghost" data-qrmake>Make spare QR codes</button></div>${body}${back}`;
+      <div class="kv-big-row"><button type="button" class="btn btn-ghost" data-edit="${esc(g.id)}">Edit</button><button type="button" class="btn btn-ghost" data-agree="${esc(g.id)}">Agreement</button><button type="button" class="btn btn-ghost" data-hist="${esc(g.id)}">History</button><button type="button" class="btn btn-ghost" data-split="${esc(g.id)}" data-name="${esc(g.name)}">Revenue split</button><button type="button" class="btn btn-ghost" data-ledger="${esc(g.id)}">Ledger</button><button type="button" class="btn btn-ghost" data-pts="${esc(g.id)}" data-name="${esc(g.name)}">Points</button><button type="button" class="btn danger" data-del="${esc(g.id)}" data-name="${esc(g.name)}">Delete</button></div></li>`;
+  const items = [...(showG ? garages.filter(gMatch).map(gRow) : []), ...(showM ? mechs.filter((m) => !q || (m.name + ' ' + (m.phone || '') + ' ' + (m.city || '')).toLowerCase().includes(q)).map(mechanicRowHtml) : [])];
+  const body = items.length ? `<ul class="kv-list">${items.join('')}</ul>` : emptyState({ title: q ? 'Nothing matches.' : 'No partners yet.', text: q ? 'Try another name or number.' : 'Tap Add garage to enter one by hand.' });
+  const back = (gone || []).length && showG ? `<details class="gv-gone"><summary>Deleted garages (${gone.length})</summary><ul class="kv-list">${gone.map((g) => `<li class="kv-row"><div class="kv-open"><span class="kv-name">${esc(g.name)}</span><span class="kv-sub">${esc(g.code || '')} · ${esc(g.mobile || '')}</span></div><button type="button" class="btn btn-ghost" data-restore="${esc(g.id)}">Bring back</button></li>`).join('')}</ul></details>` : '';
+  const chip = (k, t, n) => `<button type="button" class="btn ${kind === k ? 'primary' : 'btn-ghost'}" data-pf="${k}" aria-pressed="${kind === k}">${t} (${n})</button>`;
+  return `<div class="kv-tabs"><button type="button" class="btn primary" data-add>Add garage</button><button type="button" class="btn btn-ghost" data-addmech>Add mechanic</button><button type="button" class="btn btn-ghost" data-terms>Agreement terms</button><button type="button" class="btn btn-ghost" data-qrmake>Make spare QR codes</button></div>
+  <div class="kv-tabs pv-filter" role="group" aria-label="Show">${chip('all', 'All', garages.length + mechs.length)}${chip('garage', 'Garages', garages.length)}${chip('mechanic', 'Mechanics', mechs.length)}<input type="search" id="pv-q" placeholder="Search name, number or code" value="${esc(query || '')}" aria-label="Search partners"></div>${body}${back}`;
 }
 
 const formBody = (g = {}) => {
@@ -50,15 +65,17 @@ const formBody = (g = {}) => {
 const readForm = (f) => ({ ...Object.fromEntries(['name', 'owner_name', 'mobile', 'address', 'landmark', 'pincode', 'lat', 'lng', 'open_days', 'open_time', 'close_time', 'bays', 'notes'].map((k) => [k, f.querySelector(`[name=${k}]`).value])),
   categories: [...f.querySelectorAll('[name=categories]:checked')].map((x) => x.value) });
 
-export function createGaragesView({ rpc, dialog, toast, openBooking, extra, refresh, openLedger, standardRate }) {
-  let root = null, rowsCache = [];
+export function createGaragesView({ rpc, dialog, toast, openBooking, extra, refresh, openLedger, standardRate, mechanics, openMechanic, newMechanic }) {
+  let root = null, rowsCache = [], goneCache = [], kind = 'all', query = '';
   const terms = createAgreementTerms({ rpc, dialog, toast });
   const msg = (e) => String((e && e.message) || e || 'Something went wrong. Try again.');
   async function load() {
     root.innerHTML = skeleton(3, 'Loading garages');
-    try { const [rows, gone] = await Promise.all([rpc('admin_garage_list'), rpc('admin_garage_deleted_list').catch(() => [])]); rowsCache = rows || []; root.innerHTML = listHtml(rows || [], gone || [], extra); }
+    try { const [rows, gone] = await Promise.all([rpc('admin_garage_list'), rpc('admin_garage_deleted_list').catch(() => [])]); rowsCache = rows || []; goneCache = gone || []; paint(); }
     catch (e) { root.innerHTML = errorState({ title: 'Garages could not load.', detail: msg(e) }); root.querySelector('[data-retry]')?.addEventListener('click', load); }
   }
+  // Draws the list from what is loaded, so the filter chips and the search answer at once.
+  function paint() { if (!root) return; const keep = root.querySelector('#pv-q'), had = keep && document.activeElement === keep; root.innerHTML = listHtml(rowsCache, goneCache, extra, mechanics ? mechanics() : [], kind, query); if (had) { const q = root.querySelector('#pv-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } } }
   async function save(f, id, close) {
     const r = garageFromForm(readForm(f), id); if (r.error) throw new Error(r.error);
     const res = await rpc('admin_garage_save', { p: r.value, p_commit: true });
@@ -149,8 +166,13 @@ export function createGaragesView({ rpc, dialog, toast, openBooking, extra, refr
       } });
   }
   function wire() {
+    root.addEventListener('input', (ev) => { if (ev.target && ev.target.id === 'pv-q') { query = ev.target.value; paint(); } });
     root.addEventListener('click', async (ev) => {
       const t = ev.target.closest('button'); if (!t || t.disabled) return;
+      if (t.dataset.pf) { kind = t.dataset.pf; return paint(); }
+      if (t.hasAttribute('data-addmech')) { if (newMechanic) newMechanic(); return; }
+      if (t.dataset.mech) { if (openMechanic) openMechanic(t.dataset.mech); return; }
+      if (t.dataset.mledger) { if (openLedger) openLedger(t.dataset.mledger); return; }
       if (t.hasAttribute('data-add')) return form(null);
       if (t.dataset.edit) return edit(t.dataset.edit);
       if (t.dataset.agree) return agreement(t.dataset.agree);

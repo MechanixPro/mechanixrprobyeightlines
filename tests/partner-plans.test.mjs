@@ -88,7 +88,7 @@ test('Admin can add, edit and delete a garage by hand', () => {
   const m = read('supabase/migrations/20270133000000_admin_garage_delete.sql');
   assert.match(m, /admin_garage_delete[\s\S]*kyc_need_admin\(\)/); assert.match(m, /open job/); assert.match(m, /deleted_at = now\(\)/); assert.match(m, /revoked_at = coalesce\(revoked_at, now\(\)\)/);
   assert.match(m, /revoke all on function public\.admin_garage_delete\(uuid\).* from public, anon/);
-  assert.match(read('admin/nav.js'), /\['garages', 'Garages'\]/); assert.match(read('admin/index.html'), /data-tab="garages"/); assert.match(read('admin/admin.js'), /garagesView\.mount/);
+  assert.match(read('admin/nav.js'), /\['garages', 'Partners'\]/);   // changed on purpose 2026-12-01: Mechanics and Garages are one Partners list assert.match(read('admin/index.html'), /data-tab="garages"/); assert.match(read('admin/admin.js'), /garagesView\.mount/);
   assert.equal(read('crm/geo-parse.js'), read('admin/geo-parse.js'));
 });
 test('the garage app offers the customer code on every accepted job, and the garage can make it without ever seeing it', () => {

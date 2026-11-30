@@ -23,7 +23,7 @@ export async function newBooking(ctx, pre = {}) {
     <div class="grid2">${field('Bike brand', 'brand', { half: true })}${field('Bike model', 'model', { half: true })}${field('Registration number', 'reg_no', { placeholder: 'KA01AB1234', half: true })}
     ${field('Where is the job?', 'job_place', { type: 'select', blank: false, options: [['doorstep', 'At the customer'], ['garage', 'At a garage']], half: true })}</div>
     ${Object.keys((cat.tiers || {}).mid || {}).length ? field('Engine size', 'engine_class', { type: 'select', blank: false, options: ENGINES, hint: 'Bikes of 150 to 250cc have their own package prices.' }) : ''}
-    ${field('Service', 'service_id', { type: 'select', required: true, options: cat.services.map((s) => [s.id, `${s.name} from ${rupee(s.price)}`]) })}
+    ${field('Service', 'service_id', { type: 'select', required: true, options: cat.services.map((s) => [s.id, `${s.name} · ${rupee(s.price)}`]) })}
     ${cat.addons.length ? field('Add-ons', 'addons', { type: 'checks', options: cat.addons.map((a) => [a.id, `${a.name} · ${rupee(a.price)}`]) }) : ''}
     <div class="grid2">${field('Preferred date', 'preferred_date', { type: 'date', min: today, half: true })}${field('Time slot', 'preferred_slot', { type: 'select', options: SLOTS, half: true })}
     ${field('Where did it come from?', 'source', { type: 'select', blank: false, options: SOURCES, value: pre.source || 'phone', half: true })}${field('Coupon code', 'coupon_code', { half: true })}</div>
@@ -36,7 +36,9 @@ export async function newBooking(ctx, pre = {}) {
         const adds = [...form.querySelectorAll('[name=addons]:checked')].map((c) => cat.addons.find((a) => a.id === c.value)).filter(Boolean);
         form.querySelector('#quote').textContent = 'Quote: ' + rupee(packagePrice(cat, s, form.engine_class ? form.engine_class.value : 'std') + adds.reduce((n, a) => n + a.price, 0)) + (form.coupon_code.value ? ' before the coupon. The coupon is checked when you save.' : '');
       };
-      form.addEventListener('change', total); total();
+      // The package prices follow the engine size: each Service option shows its price for the size picked, so Full service reads one price up to 149cc and another above.
+      const labels = () => { const eng = form.engine_class ? form.engine_class.value : 'std'; [...form.service_id.options].forEach((o) => { const sv = cat.services.find((x) => x.id === o.value); if (sv) o.textContent = `${sv.name} · ${rupee(packagePrice(cat, sv, eng))}`; }); };
+      form.addEventListener('change', () => { labels(); total(); }); labels(); total();
     },
     onSubmit: async (form, d, close) => {
       const r = await rpc('crm_create_booking', { p: { ...d, addons: d.addons || [] } });

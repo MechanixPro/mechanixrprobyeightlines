@@ -6,14 +6,14 @@ const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
 test('six sections hold every page exactly once, with the daily work first', () => {
   assert.deepEqual(GROUPS.map((g) => g.id), ['today', 'enquiries', 'bookings', 'money', 'team', 'more']);
-  assert.deepEqual([...ALL_TABS].sort(), ['activity', 'board', 'callnow', 'cancellations', 'conversion', 'coupons', 'custbook', 'customers', 'dash', 'dispatch', 'enquiries', 'followups', 'garageapp', 'garages', 'homeimgs', 'invoices', 'issues', 'knowledge', 'kyc', 'leads', 'mechanics', 'mechledger', 'offers', 'pins', 'playbooks', 'prices', 'reports', 'rsa', 'sales', 'settings', 'team', 'tickets', 'visits', 'waitlist', 'watch', 'webleads', 'whatsapp']);
+  assert.deepEqual([...ALL_TABS].sort(), ['activity', 'board', 'callnow', 'cancellations', 'conversion', 'coupons', 'custbook', 'customers', 'dash', 'dispatch', 'enquiries', 'followups', 'garageapp', 'garages', 'homeimgs', 'invoices', 'issues', 'knowledge', 'kyc', 'leads', 'mechledger', 'offers', 'pins', 'playbooks', 'prices', 'reports', 'rsa', 'sales', 'settings', 'team', 'tickets', 'visits', 'waitlist', 'watch', 'webleads', 'whatsapp']);
   assert.equal(new Set(ALL_TABS).size, ALL_TABS.length);
 });
 test('the pages sit where the client expects them', () => {
   assert.deepEqual(tabsOf('enquiries').map((t) => t[0]), ['enquiries', 'webleads', 'whatsapp', 'callnow', 'followups', 'playbooks']);   // changed on purpose 2026-11-30: leads are not bookings
   assert.deepEqual(tabsOf('bookings').map((t) => t[0]), ['board', 'dispatch', 'leads', 'customers', 'custbook', 'issues', 'cancellations']);
   assert.deepEqual(tabsOf('money').map((t) => t[0]), ['sales', 'mechledger', 'invoices', 'conversion', 'reports', 'coupons', 'prices']);
-  assert.deepEqual(tabsOf('team').map((t) => t[0]), ['mechanics', 'garages', 'garageapp', 'kyc', 'pins', 'rsa', 'tickets', 'visits']); // changed on purpose 2026-11-10: Admin Garages tab (add, edit, delete)
+  assert.deepEqual(tabsOf('team').map((t) => t[0]), ['garages', 'garageapp', 'kyc', 'pins', 'rsa', 'tickets', 'visits']); // changed on purpose 2026-11-10: Admin Garages tab (add, edit, delete)
   assert.equal(groupOf('invoices'), 'money'); assert.equal(groupOf('dash'), 'today'); assert.equal(groupOf('settings'), 'more'); assert.equal(groupOf('nonsense'), 'today');
   assert.equal(firstTab('money'), 'sales'); assert.equal(firstTab('nope'), 'dash');
 });

@@ -16,6 +16,7 @@ import { boardGroups, stageGroups, WAY_STAGES, nextStep, paidNeedsMechanic, paid
 import { boardHtml, stageBoardHtml, paidBadge as paidChipHtml } from './board-view.js';
 import { docKey, latestDocs, nextDocKey, combineDocs, mechanicCut, snapshotRow, sameFigures, filterRegister, registerTotals, byMechanic, gstSummary, registerCsv } from './invoice-register.js';
 import { jobAccount, jobAccountOwn, mechanicAccount, summaryCards } from './ledger.js';
+import { packagePriceFor, packageMatrix, ENGINE_LABELS } from './package-price.js';
 import { buildEntry } from './ledger-forms.js';
 import { filterAccounts, salesCsv, ledgerCsv, entryLabel } from './sales-view.js';
 import { tellUrl, customerDetailsMessage, customerPayLinkMessage, partnerDetailsMessage } from './tell-mechanic.js';
@@ -88,6 +89,8 @@ const fee = (id, d) => S.services.find((x) => x.id === id)?.price ?? d;
 const slotFeeFor = (l) => (S.leads.some((x) => x.phone === l.phone && x.id !== l.id && x.status === 'completed') ? fee('advance', 349) : fee('newfee', 99));
 const isOwner = () => S.me?.role === 'owner';
 const canDelete = () => ['owner', 'admin'].includes(S.me?.role);   // any admin can delete a booking
+// A mechanic who became a garage (same phone number) is the same partner: their jobs, invoices and ledger count under the garage. Nothing in the history is rewritten.
+const mergedGarageId = (mechId) => { const m = mechId ? S.mechanics.find((x) => x.id === mechId) : null; return m && m.converted_to_garage && (S.garageList || []).some((g) => g.id === m.converted_to_garage) ? m.converted_to_garage : null; };
 
 /* ---------- auth ---------- */
 $('#loginForm').addEventListener('submit', async (e) => {
@@ -207,6 +210,17 @@ function engineField(prefix, bike, enabled) {
   const cur = bike ? engineOf(bike) : 'std';
   return `<label class="label" for="${prefix}-engine">Engine size</label><select id="${prefix}-engine"${enabled ? '' : ' disabled'}>${[['std', 'Up to 149cc'], ['mid', '150 to 250cc'], ['big', hasBig() ? '251 to 500cc' : 'Above 250cc (adds the surcharge)']].map(([v, t]) => `<option value="${v}"${cur === v ? ' selected' : ''}>${t}</option>`).join('')}</select>${enabled ? '' : '<p class="muted tiny">No bike saved on this booking.</p>'}`;
 }
+// The package prices follow the engine size picked in the form: Full service is one price up to 149cc and another for 150 to 250cc and above. The estimate line adds the add-ons.
+function refreshPackagePrices(prefix) {
+  const sel = $('#' + prefix + '-service'); if (!sel) return;
+  const eng = $('#' + prefix + '-engine'), engine = eng && !eng.disabled ? eng.value : 'std';
+  [...sel.options].forEach((o) => { const svc = o.value ? S.services.find((x) => x.id === o.value) : null; if (!svc) return; const p = packagePriceFor(S.services, svc.id, engine); o.textContent = prefix === 'nb' ? `${svc.name} · ${rupee(p)}` : `${svc.name} (${rupee(p)})`; });
+  const q = $('#' + prefix + '-quote'); if (!q) return;
+  const id = sel.value, base = id ? packagePriceFor(S.services, id, engine) : null;
+  const adds = [...document.querySelectorAll('[data-nb-addon]:checked')].map((c) => S.services.find((x) => x.id === c.getAttribute('data-nb-addon'))).filter(Boolean);
+  q.textContent = base == null ? '' : `Estimate for ${ENGINE_LABELS[engine] || 'this bike'}: ${rupee(base + adds.reduce((n, a) => n + (Number(a.price) || 0), 0))} before GST${adds.length ? ' (package ' + rupee(base) + ' plus add-ons)' : ''}.`;
+}
+document.addEventListener('change', (e) => { const t = e.target; if (!t || !t.id) { if (t && t.matches && t.matches('[data-nb-addon]')) refreshPackagePrices('nb'); return; } if (t.id === 'nb-engine' || t.id === 'nb-service') refreshPackagePrices('nb'); else if (t.id === 'es-engine') refreshPackagePrices('es'); });
 function engineRead(prefix) { const s = $('#' + prefix + '-engine'); return s ? { engine: s.value } : { bigBike: !!$('#' + prefix + '-big')?.checked }; }
 
 /* ---------- data ---------- */
@@ -343,7 +357,7 @@ function render() { try { renderPage(); } catch (e) { console.error('render', S.
 const failBanner = () => ((S.failed || []).length ? `<div class="alert" role="alert"><b>Some data could not be loaded:</b> ${esc(S.failed.join(', '))}. What you see may be incomplete. <button class="btn btn-ghost btn-sm" type="button" data-retry="boot">Retry</button></div>` : '');
 const tabTitle = (t) => (GROUPS.flatMap((g) => g.tabs).find((x) => x[0] === t) || [t, t])[1];
 const openRefundSheet = (leadId) => { S.tab = 'sales'; S.finJob = leadId; S.finKind = 'refund'; render(); window.scrollTo({ top: 0 }); };
-function renderPage() { if (S.tab === 'enquiries' || S.tab === 'leads') S.status = pillFor(S.tab, S.status); syncNav(); const v = $('#view'); v.innerHTML = failBanner() + (isCrewTab(S.tab) ? () => crewView(tabTitle(S.tab)) : { dash, watch: watchView, whatsapp, dispatch, board, enquiries: leads, leads, customers, mechanics, garages, garageapp, kyc, coupons, issues, pins, waitlist, offers, conversion, reports, invoices, sales, mechledger, custbook, prices, homeimgs, settings, activity }[S.tab])(); if (isCrewTab(S.tab)) mountCrew(S.tab, $('#crewRoot'), { sb, me: S.me, openRefund: openRefundSheet, refundNow: (id, label, amt) => flow.refundDialog({ lead_id: id, label, outstanding: amt }), openLead: (id) => { S.tab = 'leads'; render(); openLead(id); } }); if (S.tab === 'whatsapp') waDesk.mount($('#waRoot')); else waDesk.unmount(); if (S.tab === 'conversion') funnelDesk.mount($('#fnRoot')); if (S.tab === "sales") { speedPanel.mount($("#spRoot")); targetsPanel.mount($("#tgRoot")); importPanel.mount($("#ipRoot")); } if (S.tab === 'dispatch') loadDispatch(); if (S.tab === "watch") loadWatch(); if (S.tab === 'issues') loadCustIssues(); if (S.tab === 'garageapp') garageDesk.mount($('#gdRoot')); if (S.tab === 'kyc') kycView.mount($('#kycRoot')); if (S.tab === 'garages') garagesView.mount($('#gvRoot')); if (S.tab === 'leads' || S.tab === 'enquiries') renderList(); if (S.tab === 'customers' || S.tab === 'custbook') renderCustomers(); if (S.tab === 'customers') bindDupes(); if (S.tab === 'activity') loadActivity(); }
+function renderPage() { if (S.tab === 'mechanics') S.tab = 'garages'; if (S.tab === 'enquiries' || S.tab === 'leads') S.status = pillFor(S.tab, S.status); syncNav(); const v = $('#view'); v.innerHTML = failBanner() + (isCrewTab(S.tab) ? () => crewView(tabTitle(S.tab)) : { dash, watch: watchView, whatsapp, dispatch, board, enquiries: leads, leads, customers, mechanics, garages, garageapp, kyc, coupons, issues, pins, waitlist, offers, conversion, reports, invoices, sales, mechledger, custbook, prices, homeimgs, settings, activity }[S.tab])(); if (isCrewTab(S.tab)) mountCrew(S.tab, $('#crewRoot'), { sb, me: S.me, openRefund: openRefundSheet, refundNow: (id, label, amt) => flow.refundDialog({ lead_id: id, label, outstanding: amt }), openLead: (id) => { S.tab = 'leads'; render(); openLead(id); } }); if (S.tab === 'whatsapp') waDesk.mount($('#waRoot')); else waDesk.unmount(); if (S.tab === 'conversion') funnelDesk.mount($('#fnRoot')); if (S.tab === "sales") { speedPanel.mount($("#spRoot")); targetsPanel.mount($("#tgRoot")); importPanel.mount($("#ipRoot")); } if (S.tab === 'dispatch') loadDispatch(); if (S.tab === "watch") loadWatch(); if (S.tab === 'issues') loadCustIssues(); if (S.tab === 'garageapp') garageDesk.mount($('#gdRoot')); if (S.tab === 'kyc') kycView.mount($('#kycRoot')); if (S.tab === 'garages') garagesView.mount($('#gvRoot')); if (S.tab === 'leads' || S.tab === 'enquiries') renderList(); if (S.tab === 'customers' || S.tab === 'custbook') renderCustomers(); if (S.tab === 'customers') bindDupes(); if (S.tab === 'activity') loadActivity(); }
 
 function dash() {
   const L = S.leads, dayAgo = Date.now() - 864e5, weekAgo = Date.now() - 7 * 864e5;
@@ -470,7 +484,7 @@ function openCustomer(id) {
 
 /* ---------- garage app (partner garages): the shared desk fills #gdRoot ---------- */
 function garageapp() { return '<div id="gdRoot"></div>'; }
-function garages() { return '<div class="view-head"><h2>Garages</h2><p class="muted">Add a garage by hand, edit its details, or delete it. Deleted garages can be brought back.</p></div><div id="gvRoot"></div>'; }
+function garages() { return '<div class="view-head"><h2>Partners</h2><p class="muted">Garages and mechanics in one list. Filter by type, open one to edit it, see its revenue split and its ledger. Deleted garages can be brought back.</p></div><div id="gvRoot"></div>'; }
 function kyc() { return '<div class="view-head"><h2>Partner KYC</h2><p class="muted">Check the documents of garages and mechanics who are applying, approve them, then take them live.</p></div><div id="kycRoot"></div>'; }
 function whatsapp() { return '<div id="waRoot"></div>'; }
 const waDesk = createWaDesk({ sb, url: C.supabaseUrl, anonKey: C.supabaseAnonKey, toast: (m, bad) => toast(m, bad ? 6000 : 2600) });
@@ -479,7 +493,7 @@ const waDesk = createWaDesk({ sb, url: C.supabaseUrl, anonKey: C.supabaseAnonKey
 function mechanics() {
   const rows = mechanicStats(S.mechanics, S.leads, { basis: basis() }), led = new Map(salesModel().mechAccts.map((a) => [a.mechanic.id, a]));
   return `<div class="toolbar"><p class="small muted" style="margin:0;flex:1">Jobs now go to partner garages only. Open a mechanic to see their history and statement, or to convert them to a garage.</p></div>
-  <div class="list">${rows.length ? rows.map((m) => `<button class="row mrow" data-mech="${m.id}"><span>${esc(m.name)} ${m.active ? '' : '<span class="pill off">Inactive</span>'}<br><span class="meta">${esc(m.city)} · ${m.years} yr · Mechanic ${m.rate}% · Company ${m.companyRate}%${m.certified ? ' · Certified' : ''}<br><span class="splitbar" role="img" aria-label="Mechanic ${m.rate} percent, company ${m.companyRate} percent"><i style="width:${m.rate}%"></i></span>${m.specialties ? '<br>' + esc(m.specialties) : ''}</span></span><span class="meta">${m.open} open · ${m.completed} done<br>Earned ${rupee2((led.get(m.id) || {}).earnings || 0)}</span><span class="meta">${(led.get(m.id) || {}).remitRemaining > 0.005 ? 'Owes us ' + rupee2(led.get(m.id).remitRemaining) : ''}${(led.get(m.id) || {}).remitRemaining > 0.005 && (led.get(m.id) || {}).payoutRemaining > 0.005 ? '<br>' : ''}${(led.get(m.id) || {}).payoutRemaining > 0.005 ? 'We owe ' + rupee2(led.get(m.id).payoutRemaining) : ''}</span><b>${(led.get(m.id) || {}).net ? rupee2(Math.abs(led.get(m.id).net)) : ''}</b></button>`).join('') : '<p class="muted" style="padding:16px">No mechanics yet. Add your first one to start assigning jobs.</p>'}</div>`;
+  <div class="list">${rows.length ? rows.map((m) => `<button class="row mrow" data-mech="${m.id}"><span>${esc(m.name)} ${m.active ? '' : '<span class="pill off">Inactive</span>'}${mergedGarageId(m.id) ? ' <span class="pill p-info">Merged into the garage</span>' : ''}<br><span class="meta">${esc(m.city)} · ${m.years} yr · Mechanic ${m.rate}% · Company ${m.companyRate}%${m.certified ? ' · Certified' : ''}<br><span class="splitbar" role="img" aria-label="Mechanic ${m.rate} percent, company ${m.companyRate} percent"><i style="width:${m.rate}%"></i></span>${m.specialties ? '<br>' + esc(m.specialties) : ''}</span></span><span class="meta">${m.open} open · ${m.completed} done<br>Earned ${rupee2((led.get(m.id) || {}).earnings || 0)}</span><span class="meta">${(led.get(m.id) || {}).remitRemaining > 0.005 ? 'Owes us ' + rupee2(led.get(m.id).remitRemaining) : ''}${(led.get(m.id) || {}).remitRemaining > 0.005 && (led.get(m.id) || {}).payoutRemaining > 0.005 ? '<br>' : ''}${(led.get(m.id) || {}).payoutRemaining > 0.005 ? 'We owe ' + rupee2(led.get(m.id).payoutRemaining) : ''}</span><b>${(led.get(m.id) || {}).net ? rupee2(Math.abs(led.get(m.id).net)) : ''}</b></button>`).join('') : '<p class="muted" style="padding:16px">No mechanics yet. Add your first one to start assigning jobs.</p>'}</div>`;
 }
 /* The revenue split picture: a two-colour bar and a sample job, so the percentage is never just a number. */
 function updateSplitPreview() {
@@ -509,7 +523,7 @@ function openNewBooking(c) {
     <label class="label" for="nb-reg">Registration number (optional)</label><input id="nb-reg" maxlength="14" placeholder="KA 03 AB 1234">
     ${engineField('nb', null, true)}</div></div>
   <div class="card" style="margin-top:12px"><h3>Service</h3><div class="inline-form">
-    <label class="label" for="nb-service">Package</label>${sel('nb-service', [['', 'Not decided yet'], ...svcs.map((x) => [x.id, `${x.name} · ${rupee(x.price)}`])], '')}
+    <label class="label" for="nb-service">Package</label>${sel('nb-service', [['', 'Not decided yet'], ...svcs.map((x) => [x.id, `${x.name} · ${rupee(x.price)}`])], '')}<p class="tiny muted" id="nb-quote" aria-live="polite" style="margin:6px 0 0"></p>
     <div><span class="label">Add-ons</span>${adds.map((a) => `<label class="check"><input type="checkbox" data-nb-addon="${esc(a.id)}"><span>${esc(a.name)} · ${rupee(a.price)}</span></label>`).join('')}</div>
     <label class="label" for="nb-km">Since the last service</label>${sel('nb-km', [['', 'Not known'], ['new', 'New bike'], ['lt3', 'Under 3,000 km'], ['mid', '3,000–6,000 km'], ['gt6', 'Over 6,000 km'], ['unsure', 'Not sure']], '')}
     <label class="label" for="nb-note">Problems or notes</label><textarea id="nb-note" rows="3" maxlength="1000"></textarea></div></div>
@@ -530,6 +544,7 @@ function openNewBooking(c) {
     const b = S.bikes.filter((x) => x.customer_id === c.id)[0]; if (b) { set('nb-brand', b.brand); set('nb-model', b.model); set('nb-nick', b.nickname); set('nb-reg', b.reg_no); }
   }
   $('#sheet').hidden = false; $('#sheetPanel').scrollTop = 0; $((c ? '#nb-service' : '#nb-name')).focus();
+  refreshPackagePrices('nb');
 }
 function openMechanic(id) {
   const m = id === 'new' ? { id: 'new', name: '', phone: '', area: '', active: true, payout_rate: 0, city: 'Bengaluru', specialties: '', experience_years: 0, certified: true, notes: '' } : S.mechanics.find((x) => x.id === id); if (!m) return;
@@ -1001,11 +1016,16 @@ async function openBookingFromHistory({ ref, leadId, back }) {
 let smMemo = null, smAt = 0;
 const smNow = () => { if (!smMemo || Date.now() - smAt > 400) { smMemo = salesModel(); smAt = Date.now(); } return smMemo; };   // one pass for a whole list of garages
 function garageInfo(g) {   // the figures a mechanic row shows, for a garage: jobs, earnings, the split and what is owed
-  const acct = smNow().mechAccts.find((a) => a.mechanic.id === g.id), jobs = S.leads.filter((l) => l.garage_id === g.id && !l.mechanic_id), full = (S.garageList || []).find((x) => x.id === g.id) || g;
+  const acct = smNow().mechAccts.find((a) => a.mechanic.id === g.id), jobs = S.leads.filter((l) => (l.garage_id === g.id && !l.mechanic_id) || mergedGarageId(l.mechanic_id) === g.id), full = (S.garageList || []).find((x) => x.id === g.id) || g;
   const custom = Number(full.payout_rate) > 0, rate = custom ? Number(full.payout_rate) : Math.round(Number(S.settings.garage_pct) || 30);
   return { open: jobs.filter((l) => ['paid', 'scheduled'].includes(l.status)).length, done: jobs.filter((l) => l.status === 'completed').length, rate, custom, earned: acct ? acct.earnings : 0, owes: acct ? acct.remitRemaining : 0, weowe: acct ? acct.payoutRemaining : 0 };
 }
-const garagesView = createGaragesView({ rpc: adminRpc, dialog: (o) => flow.dialog(o), toast, openBooking: openBookingFromHistory, extra: garageInfo, standardRate: () => Math.round(Number(S.settings.garage_pct) || 30), refresh: async () => { await loadGarageState(); }, openLedger: (id) => { S.tab = 'mechledger'; S.mlOpen = id; syncNav(); render(); } });
+// The mechanics shown in the Partners list, with the same figures a garage row shows. A mechanic who became a garage is that garage, so is left out here.
+function partnerMechanics() {
+  const led = new Map(smNow().mechAccts.map((a) => [a.mechanic.id, a]));
+  return mechanicStats(S.mechanics, S.leads, { basis: basis() }).filter((m) => !mergedGarageId(m.id)).map((m) => { const a = led.get(m.id) || {}; return { id: m.id, name: m.name, phone: (S.mechanics.find((x) => x.id === m.id) || {}).phone || '', city: m.city, years: m.years, certified: m.certified, active: m.active, rate: m.rate, open: m.open, completed: m.completed, earned: a.earnings || 0, owes: a.remitRemaining || 0, weowe: a.payoutRemaining || 0 }; });
+}
+const garagesView = createGaragesView({ rpc: adminRpc, dialog: (o) => flow.dialog(o), toast, openBooking: openBookingFromHistory, mechanics: partnerMechanics, openMechanic: (id) => openMechanic(id), newMechanic: () => openMechanic('new'), extra: garageInfo, standardRate: () => Math.round(Number(S.settings.garage_pct) || 30), refresh: async () => { await loadGarageState(); }, openLedger: (id) => { S.tab = 'mechledger'; S.mlOpen = id; syncNav(); render(); } });
 const kycView = createKycView({ rpc: adminRpc, invoke: async (fn, body) => { const { data, error } = await sb.functions.invoke(fn, { body }); if (error) { let m = null; try { m = (await error.context.json()).error; } catch (x) { /* no body */ } throw new Error(m || error.message); } if (data && data.error) throw new Error(data.error); return data; }, dialog: (o) => flow.dialog(o), toast });
 const flow = createFlow({
   quoteDoc: createQuoteDoc({ rpc: adminRpc, toast, loadCompany }),
@@ -1936,6 +1956,13 @@ const ACT = {
     if (error) return toast(isOwner() ? error.message : 'Only the owner can add options');
     await audit('price_added', { id, name, kind, price }); toast('Option added'); await loadServices(); render();
   },
+  async saveTierPrices() {
+    const changes = [...document.querySelectorAll('#tierCard [data-tier]')].map((i) => ({ id: i.dataset.tier, was: Number(i.dataset.was), price: parseInt(i.value, 10) })).filter((c) => c.price !== c.was);
+    if (!changes.length) return toast('No price was changed');
+    if (changes.some((c) => !(c.price >= 0 && c.price <= 100000))) return toast('Check the prices: each must be a whole number from 0 to 1,00,000');
+    for (const c of changes) { const { error } = await sb.from('services').update({ price: c.price }).eq('id', c.id); if (error) return toast(isOwner() ? error.message : 'Only the owner can change prices'); }
+    await audit('tier_prices_updated', { changes }); toast(changes.length === 1 ? 'Price saved and live' : changes.length + ' prices saved and live'); await loadServices(); render();
+  },
   async savePrice(btn) {
     const id = btn.dataset.id, tr = btn.closest('tr');
     const upd = { name: $('[data-k=name]', tr).value.trim(), price: parseInt($('[data-k=price]', tr).value, 10), active: $('[data-k=active]', tr).checked };
@@ -1963,9 +1990,18 @@ const ACT = {
 
 const gstOf = (price) => { const p = Number(price) || 0, g = Math.round(p * 18) / 100; return { gst: rupee2(g), total: rupee2(p + g) }; };
 function prices() { return pricesBase() + itemsCard(); }
+function tierMatrixCard() {
+  const rows = packageMatrix(S.services), dis = isOwner() ? '' : ' disabled', big = S.services.find((x) => x.id === 'bigbike');
+  if (!rows.length) return '';
+  const cell = (row, fallback) => row ? `<td><input data-tier="${esc(row.id)}" data-was="${esc(row.price)}" inputmode="numeric" maxlength="6" value="${esc(row.price)}" aria-label="${esc(row.name)} price"${dis}></td>` : `<td class="muted tiny">${fallback}</td>`;
+  const body = rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td>${cell(r.std, '')}${cell(r.mid, 'Same as up to 149cc')}${r.big ? cell(r.big, '') : `<td class="muted tiny">${r.mid ? rupee(Number(r.mid.price) + (big ? Number(big.price) : 300)) : rupee(Number(r.std.price) + (big ? Number(big.price) : 300))} (150 to 250cc price plus the surcharge)</td>`}</tr>`).join('');
+  return `<div class="card tbl" id="tierCard" style="margin-bottom:14px"><h3 style="margin:0 0 4px">Package prices by engine size</h3><p class="tiny muted" style="margin:0 0 10px">The price a customer or the team sees for a package follows the engine size picked in the booking. Prices are before GST. Basic, General and Full have one price per size; other services have one price.</p>
+    <table class="ptable"><thead><tr><th>Package</th><th>Up to 149cc</th><th>150 to 250cc</th><th>251 to 500cc</th></tr></thead><tbody>${body}${big ? `<tr><td><b>${esc(big.name)}</b> <span class="tiny muted">(added when the large size has no price of its own)</span></td><td colspan="2">${'<input data-tier="bigbike" data-was="' + esc(big.price) + '" inputmode="numeric" maxlength="6" value="' + esc(big.price) + '" aria-label="Big bike surcharge"' + dis + '>'}</td><td></td></tr>` : ''}</tbody></table>
+    ${isOwner() ? '<div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" data-act="saveTierPrices">Save package prices</button></div>' : ''}</div>`;
+}
 function pricesBase() {
   return `<h1>Prices</h1><p class="muted">Prices are shown <b>before GST</b>. GST at 18% is added on the final invoice. Changes go live on the website and in AI replies immediately.${isOwner() ? '' : ' Only the owner can edit.'}</p>
-  <div class="card tbl"><table class="ptable"><thead><tr><th>Item</th><th>Type</th><th>Price ₹ (before GST)</th><th>GST 18%</th><th>With GST</th><th>Live</th><th></th></tr></thead><tbody>${S.services.map((s) => `<tr><td><input data-k="name" value="${esc(s.name)}" aria-label="Name"${isOwner() ? '' : ' disabled'}></td><td>${({ service: 'Service', addon: 'Add-on', fee: 'Fee' })[s.kind] ?? s.kind}</td><td><input data-k="price" inputmode="numeric" value="${s.price}" style="width:100px" aria-label="Price"${isOwner() ? '' : ' disabled'}></td><td class="gstc">${gstOf(s.price).gst}</td><td class="totc"><b>${gstOf(s.price).total}</b></td><td><input type="checkbox" data-k="active"${s.active ? ' checked' : ''} aria-label="Live"${isOwner() ? '' : ' disabled'}></td><td>${isOwner() ? `<button class="btn btn-ghost btn-sm" type="button" data-act="savePrice" data-id="${esc(s.id)}">Save</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+  ${tierMatrixCard()}<div class="card tbl"><table class="ptable"><thead><tr><th>Item</th><th>Type</th><th>Price ₹ (before GST)</th><th>GST 18%</th><th>With GST</th><th>Live</th><th></th></tr></thead><tbody>${S.services.map((s) => `<tr><td><input data-k="name" value="${esc(s.name)}" aria-label="Name"${isOwner() ? '' : ' disabled'}></td><td>${({ service: 'Service', addon: 'Add-on', fee: 'Fee' })[s.kind] ?? s.kind}</td><td><input data-k="price" inputmode="numeric" value="${s.price}" style="width:100px" aria-label="Price"${isOwner() ? '' : ' disabled'}></td><td class="gstc">${gstOf(s.price).gst}</td><td class="totc"><b>${gstOf(s.price).total}</b></td><td><input type="checkbox" data-k="active"${s.active ? ' checked' : ''} aria-label="Live"${isOwner() ? '' : ' disabled'}></td><td>${isOwner() ? `<button class="btn btn-ghost btn-sm" type="button" data-act="savePrice" data-id="${esc(s.id)}">Save</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
   ${isOwner() ? `<div class="card" style="margin-top:14px"><h3>Add an option</h3><p class="tiny muted" style="margin:0 0 8px">A new service or add-on. It appears in the booking choices and on the website after the next site update. The price is before GST.</p>
     <div class="inv-adjust-row"><input id="np-name" maxlength="80" placeholder="Name, for example Chain set fitted" aria-label="Name"><select id="np-kind" aria-label="Type"><option value="service">Service</option><option value="addon">Add-on</option></select><input id="np-price" inputmode="numeric" maxlength="6" placeholder="Price ₹ before GST" aria-label="Price before GST"></div>
     <input id="np-desc" maxlength="160" placeholder="One line shown to customers (optional)" aria-label="Description" style="margin-top:8px"><div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" data-act="addPrice">Add option</button></div></div>` : ''}
@@ -2318,10 +2354,12 @@ function iPeriod(k, f = {}) {
 function partnerOptions(cur) {
   const o = (id, name) => `<option value="${esc(id)}"${String(cur) === String(id) ? ' selected' : ''}>${esc(name)}</option>`;
   const garages = (S.garageList || []).map((g) => o(g.id, g.name)).join('');
-  return `<optgroup label="Mechanics">${S.mechanics.map((m) => o(m.id, m.name)).join('')}</optgroup>${garages ? `<optgroup label="Garages">${garages}</optgroup>` : ''}`;
+  return `<optgroup label="Mechanics">${S.mechanics.filter((m) => !mergedGarageId(m.id)).map((m) => o(m.id, m.name)).join('')}</optgroup>${garages ? `<optgroup label="Garages">${garages}</optgroup>` : ''}`;
 }
 // A saved invoice names its mechanic; for a garage job the partner is the garage on the booking.
 function withPartner(r) {
+  const mg = mergedGarageId(r.mechanic_id);
+  if (mg) { const g = (S.garageList || []).find((x) => x.id === mg); return { ...r, partner_id: mg, partner_name: g ? g.name : r.mechanic_name }; }
   if (r.mechanic_id) return { ...r, partner_id: r.mechanic_id, partner_name: r.mechanic_name };
   const l = S.leads.find((x) => x.id === r.lead_id);
   return l && l.garage_id ? { ...r, partner_id: l.garage_id, partner_name: l.garage_name || 'Garage' } : r;
@@ -2407,13 +2445,15 @@ function invoiceFor(l) {
   }
   row = combineDocs(row, extras);
   const rate = jobRate(l), gRate = l.garage_id && !l.mechanic_id ? jobRate({ ...l, job_place: 'garage' }).pct : 0;
-  row = { ...row, garage_id: l.garage_id && !l.mechanic_id ? l.garage_id : null, garage_name: l.garage_name || null, garage_rate: gRate, mechanic_id: l.mechanic_id || null, mechanic_name: mech ? mech.name : null, mechanic_rate: mech ? rate.pct : 0, commission_adjust: Number(l.commission_adjust) || 0, commission_note: l.commission_note || '', job_place: rate.place };
+  const mg = mergedGarageId(l.mechanic_id), mgGarage = mg ? (S.garageList || []).find((g) => g.id === mg) : null;
+  row = { ...row, garage_id: l.garage_id && !l.mechanic_id ? l.garage_id : (mg || null), garage_name: l.garage_name || (mgGarage && mgGarage.name) || null, garage_rate: mg ? rate.pct : gRate, mechanic_id: mg ? null : (l.mechanic_id || null), mechanic_name: mg ? null : (mech ? mech.name : null), mechanic_rate: mg ? 0 : (mech ? rate.pct : 0), commission_adjust: Number(l.commission_adjust) || 0, commission_note: l.commission_note || '', job_place: rate.place };
   return row;
 }
 function salesModel() {
   const by = new Map();
+  const led = S.ledger.map((e) => { const g = e.garage_id ? null : mergedGarageId(e.mechanic_id); return g ? { ...e, garage_id: g } : e; });   // a merged mechanic's settlements count for the garage
   for (const l of S.leads) {
-    const entries = S.ledger.filter((e) => e.lead_id === l.id);
+    const entries = led.filter((e) => e.lead_id === l.id);
     if (!(l.status === 'completed' || l.paid_amount > 0 || entries.length || S.invoices.some((r) => r.lead_id === l.id))) continue;
     if (S.invoicesAll.some((r) => r.lead_id === l.id && r.voided_at) && !S.invoices.some((r) => r.lead_id === l.id) && !entries.length && !(l.paid_amount > 0)) continue;
     let invoice = null; try { invoice = invoiceFor(l); } catch (e) { console.error('invoiceFor', l.ref, e); }
@@ -2428,7 +2468,7 @@ function salesModel() {
     }
     if (k.startsWith('garage-')) {   // a garage is a partner with its own ledger, the same as a mechanic
       const gid = k.slice(7), g = (S.garageList || []).find((x) => x.id === gid) || {}, gm = { id: gid, kind: 'garage', name: g.name || jobs[0].invoice.garage_name || 'Garage', phone: g.mobile || null, area: g.pincode || '', payout_rate: jobs[0].invoice.garage_rate };
-      const gacct = mechanicAccount({ mechanic: gm, jobs, entries: S.ledger.filter((e) => e.garage_id === gid) });
+      const gacct = mechanicAccount({ mechanic: gm, jobs, entries: led.filter((e) => e.garage_id === gid) });
       mechAccts.push(gacct); accounts.push(...gacct.jobAccounts);
       continue;
     }
@@ -2436,7 +2476,7 @@ function salesModel() {
     const acct = mechanicAccount({ mechanic: m, jobs, entries: S.ledger.filter((e) => e.mechanic_id === k) });
     mechAccts.push(acct); accounts.push(...acct.jobAccounts);
   }
-  return { accounts, mechAccts, cards: summaryCards(accounts, S.ledger) };
+  return { accounts, mechAccts, cards: summaryCards(accounts, led) };
 }
 const sfRange = () => (S.sf.from || S.sf.to ? { from: S.sf.from || undefined, to: S.sf.to || undefined } : iPeriod(S.sf.period));
 function salesRows() { const f = S.sf; return filterAccounts(salesModel().accounts, { mechanic: f.mechanic, status: f.status, q: f.q, channel: f.channel, gst: f.gst, ...sfRange() }).sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt)); }

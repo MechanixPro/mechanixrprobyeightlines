@@ -44,3 +44,27 @@ test('the revenue split dialog names the standard rate (not the garage\'s own) a
   assert.match(v, /standardRate \? standardRate\(\) : null/); assert.match(a, /standardRate: \(\) => Math\.round\(Number\(S\.settings\.garage_pct\) \|\| 30\)/);
   assert.match(a, /Paid out to the \$\{a\.kind === 'garage' \? 'garage' : 'mechanic'\}/);
 });
+
+test('a mechanic who became a garage (same phone number) counts as that garage: invoices, ledger and job counts', () => {
+  const a = src('admin/admin.js');
+  assert.match(a, /const mergedGarageId = \(mechId\) =>/); assert.match(a, /m\.converted_to_garage && \(S\.garageList \|\| \[\]\)\.some/);
+  assert.match(a, /garage_id: l\.garage_id && !l\.mechanic_id \? l\.garage_id : \(mg \|\| null\)/); assert.match(a, /mechanic_id: mg \? null : \(l\.mechanic_id \|\| null\)/);
+  assert.match(a, /const led = S\.ledger\.map\(\(e\) => \{ const g = e\.garage_id \? null : mergedGarageId\(e\.mechanic_id\)/); assert.match(a, /entries: led\.filter\(\(e\) => e\.garage_id === gid\)/);
+  assert.match(a, /\|\| mergedGarageId\(l\.mechanic_id\) === g\.id/); assert.match(a, /Merged into the garage/);
+  assert.match(a, /S\.mechanics\.filter\(\(m\) => !mergedGarageId\(m\.id\)\)/);
+  assert.match(src('admin/ledger.js'), /\(mechanic && mechanic\.kind === 'garage'\) \? mechanic\.id : \(invoice\.mechanic_id/);
+});
+
+test('Partners is one list of garages and mechanics, with a type filter, search and the same figures', async () => {
+  const { listHtml, mechanicRowHtml } = await import('../admin/garages-view.js');
+  const g = [{ id: 'g1', name: 'SSK Bike Point', code: 'GR-1', owner_name: 'Owner', mobile: '9000000001', pincode: '560102', status: 'live' }];
+  const m = [{ id: 'm1', name: 'Ravi Kumar', phone: '9000000002', city: 'HSR Layout', years: 4, certified: true, active: true, rate: 40, open: 1, completed: 6, earned: 4200, owes: 300, weowe: 0 }];
+  const all = listHtml(g, [], null, m, 'all', '');
+  assert.match(all, /SSK Bike Point[\s\S]*Garage<\/span>/); assert.match(all, /Ravi Kumar[\s\S]*Mechanic<\/span>/); assert.match(all, /data-pf="all"[^>]*>All \(2\)/); assert.match(all, /data-pf="garage"[^>]*>Garages \(1\)/); assert.match(all, /data-pf="mechanic"[^>]*>Mechanics \(1\)/);
+  assert.match(all, /data-addmech/); assert.match(all, /data-add>Add garage/);
+  assert.doesNotMatch(listHtml(g, [], null, m, 'garage', ''), /Ravi Kumar/); assert.doesNotMatch(listHtml(g, [], null, m, 'mechanic', ''), /SSK Bike Point/);
+  assert.doesNotMatch(listHtml(g, [], null, m, 'all', 'ravi'), /SSK Bike Point/); assert.match(listHtml(g, [], null, m, 'all', '9000000001'), /SSK Bike Point/);
+  assert.match(mechanicRowHtml(m[0]), /1 open · 6 done · Earned ₹4,200 · Mechanic 40% · Company 60% · Owes us ₹300/); assert.match(mechanicRowHtml(m[0]), /data-mech="m1"/); assert.match(mechanicRowHtml(m[0]), /data-mledger="m1"/);
+  const a = src('admin/admin.js'); assert.match(a, /function partnerMechanics\(\)/); assert.match(a, /filter\(\(m\) => !mergedGarageId\(m\.id\)\)/); assert.match(a, /if \(S\.tab === 'mechanics'\) S\.tab = 'garages'/);
+  assert.doesNotMatch(src('admin/index.html'), /data-tab="mechanics"/);
+});

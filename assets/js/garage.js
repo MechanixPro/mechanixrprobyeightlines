@@ -358,6 +358,14 @@
       if (j === null) { body.push(loading('Loading the job')); shell(body, 'jobs'); return; }
       if (j === 'error') { body.push(S.jobGone ? el('div', { class: 'g-card g-center' }, [el('p', { text: 'This job is not available any more.' })]) : retryCard(S.jobErr || ERR.gen, function () { S.job = null; render(); fetchJob(); })); shell(body, 'jobs'); return; }
       var lc = lifecycleNotes(j).map(function (n) { return notice(n.tone, n.text); });
+      // The job's progress, the same kind of step list the customer sees: Confirmed, Assigned to you, Vehicle received, and on.
+      if (win.MXP_JOBFLOW) {
+        var flow = win.MXP_JOBFLOW.garageSteps(j);
+        lc.unshift(el('div', { class: 'g-card g-flow' }, [el('ol', { class: 'track-steps job-flow' + (flow.closed ? ' closed' : ''), 'aria-label': 'Job progress' }, flow.steps.map(function (st) {
+          var cls = flow.closed ? 'todo' : st.state === 'done' ? 'done' : st.state === 'current' ? 'now' : 'todo';
+          var li = el('li', { class: cls }, [el('i', { 'aria-hidden': 'true' }), el('span', { text: st.label })]); if (cls === 'now') li.setAttribute('aria-current', 'step'); return li;
+        }))]));
+      }
       var page = jobPage(j, flowOf(j.id));
       if (page === 'estimate') { body.push(wizTop(j, page), el('h1', { text: 'Send estimate' }), estimateCard(j)); shell(lc.concat(body), 'jobs'); app.classList.remove('g-wiz'); return; }
       if (page === 'pay') { body.push(payPage(j)); shell(lc.concat(body), 'jobs'); app.classList.add('g-wiz'); return; }

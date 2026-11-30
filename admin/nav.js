@@ -6,7 +6,7 @@ export const GROUPS = [
   { id: 'enquiries', label: 'Enquiries', tabs: [['enquiries', 'Enquiries'], ['webleads', 'Web leads'], ['whatsapp', 'WhatsApp'], ['callnow', 'Call now'], ['followups', 'Follow-ups'], ['playbooks', 'Playbooks']] },
   { id: 'bookings', label: 'Bookings', tabs: [['board', 'Today board'], ['dispatch', 'Dispatch'], ['leads', 'Bookings'], ['customers', 'Customers'], ['custbook', 'Customer bookings'], ['issues', 'Issues'], ['cancellations', 'Cancellations']] },
   { id: 'money', label: 'Money', tabs: [['sales', 'Sales and collections'], ['mechledger', 'Partner ledgers'], ['invoices', 'Invoices'], ['conversion', 'Conversion'], ['reports', 'Reports'], ['coupons', 'Coupons'], ['prices', 'Prices']] },
-  { id: 'team', label: 'Partners', tabs: [['mechanics', 'Mechanics'], ['garages', 'Garages'], ['garageapp', 'Garage app'], ['kyc', 'Partner KYC'], ['pins', 'PIN codes'], ['rsa', 'RSA cases'], ['tickets', 'Tickets'], ['visits', 'Garage visits']] },
+  { id: 'team', label: 'Partners', tabs: [['garages', 'Partners'], ['garageapp', 'Garage app'], ['kyc', 'Partner KYC'], ['pins', 'PIN codes'], ['rsa', 'RSA cases'], ['tickets', 'Tickets'], ['visits', 'Garage visits']] },
   { id: 'more', label: 'Settings', tabs: [['offers', 'Offers'], ['waitlist', 'Waitlist'], ['homeimgs', 'Home images'], ['settings', 'Settings'], ['activity', 'Activity'], ['knowledge', 'Knowledge'], ['team', 'Team']] },
 ];
 export const ALL_TABS = GROUPS.flatMap((g) => g.tabs.map((t) => t[0]));
