@@ -280,7 +280,11 @@ const svcName = (id) => S.services.find((s) => s.id === id)?.name ?? id ?? '—'
 document.addEventListener('input', (e) => { if (e.target.id === 'cc-co') ACT.ccCoSync(); else if (e.target.id === 'cc-gp') ACT.ccGpSync(); });
 document.addEventListener('input', (e) => { const t = e.target; if (t && t.matches && t.matches('.ptable [data-k=price]')) { const tr = t.closest('tr'), g = gstOf(parseInt(t.value, 10) || 0), a = tr.querySelector('.gstc'), b = tr.querySelector('.totc'); if (a) a.textContent = g.gst; if (b) b.innerHTML = '<b>' + g.total + '</b>'; } });
 document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-goassign]')) { const h = [...document.querySelectorAll('#flowCard h4')].find((x) => /Garage or partner/.test(x.textContent)); const t = h || $('#flowCard'); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+  if (e.target.closest('[data-goassign]')) {   // opens the assign dialog itself (it used to scroll to a section that is not drawn for every booking, so the button seemed dead)
+    const l = S.leads.find((x) => x.id === S.open); if (!l) return toast('Open the booking first');
+    Promise.resolve().then(() => flow.actions.garageAssign(l, flow, { dataset: l.garage_id || l.mechanic_id ? { re: '1' } : {} })).catch((err) => toast(String((err && err.message) || err || 'Could not open the assign screen').replace(/^Error:\s*/, '')));
+    return;
+  }
   const kb = e.target.closest('[data-kpi]'); if (kb && (kb.dataset.kpi === 'bookedToday' || kb.dataset.kpi === 'enqToday')) { S.tab = kb.dataset.kpi === 'bookedToday' ? 'leads' : 'enquiries'; S.status = 'today'; S.fFrom = S.fTo = ''; S.q = ''; S.vehicle = ''; S.assign = 'all'; syncNav(); render(); return; }
   const pf = e.target.closest('[data-pill]'); if (pf) { S.status = pf.dataset.pill; render(); return; }
   const dt = e.target.closest('[data-dt]'); if (dt) { S.dt = dt.dataset.dt; document.querySelectorAll('.dpanel').forEach((p) => { p.hidden = p.id !== 'dt-' + S.dt; }); document.querySelectorAll('[data-dt]').forEach((b) => b.setAttribute('aria-selected', b.dataset.dt === S.dt)); return; }
