@@ -150,3 +150,9 @@ body:not(.admin){font-size:var(--fs-4)}
   #view .fu-tabs>*{flex:0 0 auto}
   .wa-tabs{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);padding-right:24px}
 }
+
+/* Dialogs on a phone: Cancel at the top and the buttons pinned at the bottom, so a long form (New booking) can always be left or saved without scrolling to the end. */
+.modal-back>.modal .modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;position:sticky;top:calc(-1 * var(--s4,16px));z-index:2;margin:calc(-1 * var(--s4,16px)) calc(-1 * var(--s4,16px)) var(--s2,8px);padding:var(--s3,12px) var(--s4,16px);background:var(--surface,#fff);border-bottom:1px solid var(--border,#e5e7eb)}
+.modal-back>.modal .modal-head h2{margin:0}
+.modal-back>.modal .modal-head .btn{flex:0 0 auto;min-height:44px}
+.modal-back>.modal .row.end{position:sticky;bottom:calc(-1 * var(--s4,16px));z-index:2;margin:var(--s3,12px) calc(-1 * var(--s4,16px)) calc(-1 * var(--s4,16px));padding:var(--s3,12px) var(--s4,16px);background:var(--surface,#fff);border-top:1px solid var(--border,#e5e7eb)}

@@ -57,3 +57,10 @@ test('the follow-ups page still loads when the database refuses the whole queue 
   assert.match(f, /try \{ raw = await rpc\('crm_queue', \{ p_view: 'all', p_search: null \}\); \} catch \(e\) \{ raw = null; \}/);
   assert.match(f, /if \(!raw\) \{ const \[mine, free\]/);
 });
+
+test('every Crew dialog (New booking, Edit booking, ...) has Cancel at the top and the buttons pinned at the bottom', async () => {
+  const fs = await import('node:fs');
+  const u = fs.readFileSync(new URL('../crm/ui.js', import.meta.url), 'utf8'), c = fs.readFileSync(new URL('../crm/crm.css', import.meta.url), 'utf8');
+  assert.match(u, /<div class="modal-head"><h2>\$\{esc\(title\)\}<\/h2>\$\{cancel \? `<button class="btn ghost" type="button" data-close/);
+  assert.match(c, /\.modal-back>\.modal \.modal-head\{[^}]*position:sticky/); assert.match(c, /\.modal-back>\.modal \.row\.end\{[^}]*position:sticky;bottom:/);
+});

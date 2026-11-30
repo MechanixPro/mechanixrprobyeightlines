@@ -61,7 +61,7 @@ export function formData(form) {
 /** A dialog with a form. onSubmit(form, data) may throw; the message shows inside the dialog and it stays open. */
 export function modal({ title, intro, body, submit = 'Save', cancel = 'Cancel', wide, onSubmit, onOpen, onClose, danger }) {
   const el = document.createElement('div'); el.className = 'modal-back';
-  el.innerHTML = `<form class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}" novalidate><h2>${esc(title)}</h2>${intro ? `<p class="muted small">${intro}</p>` : ''}<div class="modal-body">${body}</div><p class="err" role="alert"></p>
+  el.innerHTML = `<form class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}" novalidate><div class="modal-head"><h2>${esc(title)}</h2>${cancel ? `<button class="btn ghost" type="button" data-close aria-label="${esc(cancel)}">${esc(cancel)}</button>` : ''}</div>${intro ? `<p class="muted small">${intro}</p>` : ''}<div class="modal-body">${body}</div><p class="err" role="alert"></p>
     <div class="row end">${cancel ? `<button class="btn ghost" type="button" data-close>${esc(cancel)}</button>` : ''}${onSubmit ? `<button class="btn ${danger ? 'danger' : 'primary'}" type="submit">${esc(submit)}</button>` : ''}</div></form>`;
   document.body.appendChild(el);
   const form = $('form', el), err = $('.err', el);
