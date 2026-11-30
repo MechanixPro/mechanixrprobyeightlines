@@ -296,7 +296,7 @@ document.addEventListener('click', (e) => {
   const pf = e.target.closest('[data-pill]'); if (pf) { S.status = pf.dataset.pill; render(); return; }
   const dt = e.target.closest('[data-dt]'); if (dt) { S.dt = dt.dataset.dt; document.querySelectorAll('.dpanel').forEach((p) => { p.hidden = p.id !== 'dt-' + S.dt; }); document.querySelectorAll('[data-dt]').forEach((b) => b.setAttribute('aria-selected', b.dataset.dt === S.dt)); return; }
   const gb = e.target.closest('[data-group]'); if (gb) { const g = gb.dataset.group; S.tab = S.lastTab[g] || firstTab(g); syncNav(); render(); return; }
-  const t = e.target.closest('#side [data-tab], #subbar [data-tab]'); if (t) { S.tab = t.dataset.tab; syncNav(); render(); return; }
+  const t = e.target.closest('#side [data-tab], .subbar [data-tab]'); if (t) { S.tab = t.dataset.tab; syncNav(); render(); return; }
   const r = e.target.closest('[data-lead]'); if (r && (r.classList.contains('inv-tr') || r.classList.contains('inv-row'))) return; if (r) { if (S.selMode) { const id = r.dataset.lead; if (S.sel.has(id)) S.sel.delete(id); else S.sel.add(id); render(); } else openLead(r.dataset.lead); return; }
   const bt = e.target.closest('[data-btab]'); if (bt) { S.bt = bt.dataset.btab; render(); return; }
   const bm = e.target.closest('[data-bmore]'); if (bm) { const k = bm.dataset.bmore; S.bshown = { ...(S.bshown || {}), [k]: ((S.bshown || {})[k] || 20) + 20 }; render(); return; }
@@ -377,6 +377,13 @@ function syncNav() {
   { const n = bd.enquiries || 0, bn = document.getElementById('bellN'); if (bn) { bn.textContent = n > 99 ? '99+' : String(n); bn.hidden = !n; } }
   document.querySelectorAll('[data-badge]').forEach((el) => { const n = bd[el.dataset.badge] || 0; el.textContent = n > 99 ? '99+' : String(n); el.hidden = !n; });
 }
+// The page chips sit right under the page title, as in the reference. A fresh copy of #subbar is placed after the title every time the page is redrawn (the original stays outside #view, hidden).
+let placing = false;
+function placeSubbar() {
+  const bar = document.getElementById('subbar'), view = document.getElementById('view'); if (!bar || !view || placing) return; placing = true;
+  try { view.querySelectorAll(':scope > .subbar-in').forEach((n) => n.remove()); if (bar.children.length) { const c = bar.cloneNode(true); c.removeAttribute('id'); c.hidden = false; c.classList.add('subbar-in'); const h = view.querySelector(':scope > h1, :scope > .view-head'); if (h) h.after(c); else view.prepend(c); } } finally { placing = false; }
+}
+new MutationObserver((recs) => { if (recs.every((r) => [...r.addedNodes, ...r.removedNodes].every((n) => n.classList && n.classList.contains('subbar-in')))) return; placeSubbar(); }).observe(document.getElementById('view'), { childList: true });   // ignores its own edits, so it cannot loop
 function render() { try { renderPage(); } catch (e) { console.error('render', S.tab, e); $('#view').innerHTML = errorHtml('This page could not be shown.', e, 'render'); } }
 const failBanner = () => ((S.failed || []).length ? `<div class="alert" role="alert"><b>Some data could not be loaded:</b> ${esc(S.failed.join(', '))}. What you see may be incomplete. <button class="btn btn-ghost btn-sm" type="button" data-retry="boot">Retry</button></div>` : '');
 const tabTitle = (t) => (GROUPS.flatMap((g) => g.tabs).find((x) => x[0] === t) || [t, t])[1];
@@ -2665,3 +2672,9 @@ document.addEventListener('click', (e) => {
   if (b.dataset.w === 'open') { S.tab = 'leads'; render(); openLead(i.lead_id); }
   if (b.dataset.w === 'reassign') garageDesk.assign({ lead: { id: i.lead_id, booking_id: i.ref, area: i.area }, moveFrom: i.garage_id || undefined }).catch((err) => toast(err.message || String(err), true));
 });
+
+// Admin's own dialogs (.modal-box) get the same close button as the shared ones; it presses that dialog's own Close or Cancel button.
+new MutationObserver((recs) => { for (const r of recs) for (const n of r.addedNodes) { const box = n.nodeType === 1 ? (n.matches('.modal-box') ? n : n.querySelector('.modal-box')) : null; if (!box || box.querySelector(':scope > .dlg-x')) continue;
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'dlg-x'; x.setAttribute('aria-label', 'Close'); x.textContent = '×';
+  x.addEventListener('click', () => { const b = [...box.querySelectorAll('button')].find((c) => /^(close|cancel|not now|no, keep it)$/i.test(c.textContent.trim())); if (b) b.click(); else (box.closest('.modal-back,.modal') || box).remove(); });
+  box.prepend(x); } }).observe(document.body, { childList: true, subtree: true });

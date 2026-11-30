@@ -619,3 +619,45 @@ button.kpi:focus-visible,button.stat:focus-visible{outline:2px solid var(--focus
 .toast::before,.mx-toast::before{content:"\2713";display:inline-grid;place-items:center;width:18px;height:18px;margin-right:10px;border-radius:50%;background:#2FB26B;color:#fff;font:700 11px/1 var(--font)}
 .toast.bad::before,.mx-toast--bad::before{content:"!";background:#fff;color:var(--bad)}
 .toast{animation:mxToast var(--t-mid) var(--ease)}
+
+/* ===== match pass 2 (client references): compact desktop density, header row with the actions, dialog anatomy, segmented control ===== */
+@media(min-width:900px) and (hover:hover){
+  :root{--tap:34px;--tap-lg:38px;--fs-3:13px;--fs-4:14px;--fs-5:18px}
+  body{font-size:13px}
+  .btn{font-size:13px;min-height:34px;padding:0 14px}
+  input:not([type=checkbox]):not([type=radio]),select,textarea{min-height:34px;font-size:13px;padding-top:0;padding-bottom:0}textarea{padding:8px 12px}
+  select{padding-right:30px}
+  #view h1,.mx-page-head h1,.view-head h1{font-size:28px;font-weight:400;letter-spacing:-.035em}
+  .card,.mx-card{padding:18px}
+  .kpi,.stat,.mx-kpi{min-height:84px;padding:14px 16px;gap:6px}
+  .kpi b,.stat b,.mx-kpi b{font-size:26px;font-weight:500}
+  .kpi span,.stat span,.mx-kpi span{font-size:10.5px}
+  th,td{padding:10px 12px}
+  .side nav button{min-height:34px}
+  .hero-dark{padding:18px 22px}.hero-line{font-size:16px}.hero-r dd{font-size:26px;font-weight:500}
+  body.admin .subbar button{min-height:30px;padding:0 12px;font-size:12.5px}
+  .toolbar select,.view-tools select{min-width:130px}
+  /* the top bar floats at the right of the title row (title and actions share one band) */
+  body.admin .top{position:absolute;left:64px;right:0;top:0;z-index:20;height:auto;padding:12px 24px;pointer-events:none;background:transparent}
+  body.admin .top>*{pointer-events:auto}
+  body.admin .top .gsearch input{min-height:32px;font-size:12.5px}
+  body.admin .bell,body.admin .who .btn{height:32px}
+  body.admin .who .btn{min-height:32px;padding:0 12px}
+  body.admin .shell-body{position:relative}
+  body.admin #app{padding-top:20px}
+}
+/* dialog anatomy: a small tag, the close, a light title, a ruled footer */
+.flow-box::before,.modal-back>.modal::before,.modal-box::before{content:"\25CF  Mechanix Pro";display:inline-block;margin:0 0 12px;padding:3px 10px 3px 9px;border-radius:var(--radius-pill);background:var(--accent-bg);color:var(--accent-text);font:600 11px/1.5 var(--font);letter-spacing:.02em}
+.flow-box h3,.mx-dialog h2,.modal-box h2,.modal-back>.modal h2{font-size:22px;font-weight:500;letter-spacing:-.025em;line-height:1.2}
+.flow-box>.flow-muted,.modal-back>.modal>.muted{font-size:13px;color:var(--text3)}
+.flow-btns,.row.end{padding-top:14px;border-top:var(--bw) solid var(--border);margin-top:18px}
+.flow-label,.label{font-size:12px;font-weight:600;color:var(--text2)}
+/* segmented control: a grey track with a white selected pill (the Low / Medium / High control in the reference) */
+.flow-seg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--radius-pill);background:var(--surface3)}
+.flow-seg button{min-height:28px;padding:0 14px;border:0;border-radius:var(--radius-pill);background:transparent;color:var(--text2);font:600 12.5px/1 var(--font);cursor:pointer;transition:background var(--t-fast),color var(--t-fast)}
+.flow-seg button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(20,22,28,.14);border:0}
+.gd .flow-seg{flex-wrap:wrap}
+body.admin #subbar{display:none}
+body.admin .subbar-in{margin:2px 0 var(--s3)}
+.modal-box{position:relative}
+.modal-box>h2,.modal-box>h3{font-size:22px;font-weight:500;letter-spacing:-.025em;line-height:1.2}
