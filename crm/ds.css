@@ -593,3 +593,29 @@ button.stat.clickable:hover,button.kpi:hover{background:var(--surface2);border-c
 @media(max-width:899px){body.admin .rail-logo,body.admin .subbar{display:none}}
 button.kpi,.kpi.kpi-btn,button.stat{border:0;outline:0;background:transparent;box-shadow:0 0 0 .5px var(--border)}
 button.kpi:focus-visible,button.stat:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+
+/* ===== more of the reference: dialog close, dark summary card, change chips, bell, shortcut hint, check on notices ===== */
+.flow-box,.modal-back>.modal{position:relative}
+.dlg-x{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:var(--radius-pill);background:transparent;color:var(--text3);font:400 22px/1 var(--font);cursor:pointer;transition:background var(--t-fast),color var(--t-fast)}
+.dlg-x:hover{background:var(--surface3);color:var(--text)}.dlg-x:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.modal-head{position:static}.modal-head .dlg-x{top:18px;right:18px}
+.hero-dark{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;margin:0 0 16px;padding:22px 24px;border-radius:var(--radius);background:#14161C;color:#fff}
+.hero-eyebrow{margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.hero-line{margin:0;max-width:30em;font-size:18px;line-height:1.35;color:rgba(255,255,255,.88)}.hero-line b{color:#fff;font-weight:600}
+.hero-r{display:flex;flex-wrap:wrap;gap:24px;margin:0}.hero-r div{min-width:84px}
+.hero-r dt{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.hero-r dd{margin:4px 0 0;font:600 30px/1 var(--font);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#fff}
+.delta{order:4;align-self:flex-start;margin-top:2px;padding:2px 8px;border-radius:var(--radius-pill);font:600 12px/1.5 var(--font);font-style:normal}
+.delta.up{background:var(--good-bg);color:var(--good-text)}.delta.down{background:var(--bad-bg);color:var(--bad-text)}.delta.flat{background:var(--surface3);color:var(--text3)}
+.kbd-hint{display:none}
+.bell{position:relative;display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:var(--bw) solid var(--border);border-radius:var(--radius-pill);background:var(--surface);color:var(--text2);cursor:pointer;transition:background var(--t-fast)}
+.bell:hover{background:var(--surface3)}.bell:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.bell-n{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:var(--radius-pill);background:var(--bad);color:#fff;font:700 10px/16px var(--font);text-align:center}
+.bell-n[hidden]{display:none}
+@media(min-width:900px){
+  body.admin .gsearch{position:relative}
+  body.admin .kbd-hint{display:block;position:absolute;right:10px;top:50%;transform:translateY(-50%);padding:2px 6px;border:var(--bw) solid var(--border);border-radius:6px;background:var(--surface);color:var(--text3);font:600 11px/1.4 var(--font);pointer-events:none}
+}
+.toast::before,.mx-toast::before{content:"\2713";display:inline-grid;place-items:center;width:18px;height:18px;margin-right:10px;border-radius:50%;background:#2FB26B;color:#fff;font:700 11px/1 var(--font)}
+.toast.bad::before,.mx-toast--bad::before{content:"!";background:#fff;color:var(--bad)}
+.toast{animation:mxToast var(--t-mid) var(--ease)}

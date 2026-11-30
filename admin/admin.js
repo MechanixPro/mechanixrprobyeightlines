@@ -150,6 +150,8 @@ async function bootData() {
     syncCommissionSnapshots();
   } catch (e) { console.error('boot', e); $('#view').innerHTML = errorHtml('The admin panel could not load.', e, 'boot'); }
 }
+document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') { const q = document.getElementById('gq'); if (q && !document.getElementById('gsearch').hidden) { e.preventDefault(); q.focus(); q.select(); } } });
+document.addEventListener('click', (e) => { if (e.target.closest('#bell')) { S.tab = 'enquiries'; syncNav(); render(); } });
 $('#view').addEventListener('click', (e) => { const b = e.target.closest('[data-retry]'); if (!b) return; if (b.dataset.retry === 'render') render(); else bootData(); });
 async function boot() {
   const { data: { user } } = await sb.auth.getUser();
@@ -372,6 +374,7 @@ function syncNav() {
   const bd = navBadges({ leads: S.leads, issues: S.issues });
   bd.paidOpen = paidNeedsMechanic(S.leads).length; bd.kyc = S.kycWaiting || 0;
   kycBadgeLoad();
+  { const n = bd.enquiries || 0, bn = document.getElementById('bellN'); if (bn) { bn.textContent = n > 99 ? '99+' : String(n); bn.hidden = !n; } }
   document.querySelectorAll('[data-badge]').forEach((el) => { const n = bd[el.dataset.badge] || 0; el.textContent = n > 99 ? '99+' : String(n); el.hidden = !n; });
 }
 function render() { try { renderPage(); } catch (e) { console.error('render', S.tab, e); $('#view').innerHTML = errorHtml('This page could not be shown.', e, 'render'); } }
@@ -398,11 +401,16 @@ function dash() {
   const by = (k) => { const m = {}; week.forEach((l) => { const v = (k === 'utm' ? l.utm?.utm_source : l[k]) || (k === 'utm' ? 'direct' : '—'); m[v] = (m[v] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8); };
   const bars = (rows) => { const mx = Math.max(1, ...rows.map((r) => r[1])); return '<div class="bars">' + rows.map(([k, v]) => `<div class="b"><span>${esc(LABEL[k] ?? k)}</span><span class="t"><i style="width:${Math.round((v / mx) * 100)}%"></i></span><b>${v}</b></div>`).join('') + '</div>'; };
   const funnel = STATUSES.filter((s) => s !== 'scheduled').map((s) => [s, week.filter((l) => (s === 'paid' ? ['paid', 'scheduled'].includes(l.status) : l.status === s)).length]);   // one Booked row: paid and scheduled together
+  const yDay = isoDay(new Date(Date.now() - 864e5)), bookedToday = S.leads.filter((l) => isBookedLead(l) && madeToday(l)).length, bookedYest = S.leads.filter((l) => isBookedLead(l) && isoDay(madeAt(l)) === yDay).length;
+  const enqToday = S.leads.filter(enquiredToday).length, enqYest = S.leads.filter((l) => !isBookedLead(l) && isoDay(l.created_at) === yDay).length;
+  const deltaChip = (now, before) => { const d = now - before; return `<em class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}">${d > 0 ? '+' + d : d < 0 ? String(d) : 'same'} vs yesterday</em>`; };
   return `<h1>Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${esc(S.me.name)}</h1>
   ${filterBar}
+  <section class="hero-dark" aria-label="Today at a glance"><div class="hero-l"><p class="hero-eyebrow">Today at a glance</p><p class="hero-line"><b>${bookedToday}</b> ${bookedToday === 1 ? 'booking' : 'bookings'} made today and <b>${waiting.length}</b> ${waiting.length === 1 ? 'enquiry is' : 'enquiries are'} waiting for a reply.</p></div>
+    <dl class="hero-r"><div><dt>Made today</dt><dd>${bookedToday}</dd></div><div><dt>Enquiries today</dt><dd>${enqToday}</dd></div><div><dt>Needs a reply</dt><dd>${waiting.length}</dd></div><div><dt>Open issues</dt><dd>${openIssueCount(S.issues)}</dd></div></dl></section>
   <div class="kpis">
-    <button type="button" class="kpi kpi-btn" data-kpi="bookedToday" aria-label="Bookings made today, open the list"><b>${S.leads.filter((l) => isBookedLead(l) && madeToday(l)).length}</b><span>Bookings made today</span></button>
-    <button type="button" class="kpi kpi-btn" data-kpi="enqToday" aria-label="Enquiries today, open the list"><b>${S.leads.filter(enquiredToday).length}</b><span>Enquiries today</span></button>
+    <button type="button" class="kpi kpi-btn" data-kpi="bookedToday" aria-label="Bookings made today, open the list"><b>${bookedToday}</b><span>Bookings made today</span>${deltaChip(bookedToday, bookedYest)}</button>
+    <button type="button" class="kpi kpi-btn" data-kpi="enqToday" aria-label="Enquiries today, open the list"><b>${enqToday}</b><span>Enquiries today</span>${deltaChip(enqToday, enqYest)}</button>
     <div class="kpi"><b>${openIssueCount(S.issues)}</b><span>Open issues</span></div>
     <div class="kpi"><b>${week.filter(isBookedLead).length}</b><span>Confirmed bookings: ${rl}</span></div>
     <div class="kpi"><b>${week.filter((l) => !isBookedLead(l)).length}</b><span>Enquiries not booked: ${rl}</span></div>

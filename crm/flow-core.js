@@ -25,7 +25,7 @@ export function createFlow(deps) {
   const dialog = (o) => (deps.dialogImpl ? deps.dialogImpl(o) : ownDialog(o));   // tests pass dialogImpl; the pages use the modal below
   function ownDialog({ title, intro, body, submit, onSubmit, onOpen }) {
     const wrap = document.createElement('div'); wrap.className = 'flow-modal'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', title);
-    wrap.innerHTML = `<form class="flow-box" novalidate><h3>${esc(title)}</h3>${intro ? `<p class="flow-muted">${intro}</p>` : ''}${body || ''}<p class="flow-err" role="alert"></p><div class="flow-btns"><button class="flow-btn flow-ghost" type="button" data-close>Close</button>${submit ? `<button class="flow-btn flow-primary" type="submit">${esc(submit)}</button>` : ''}</div></form>`;
+    wrap.innerHTML = `<form class="flow-box" novalidate><button class="dlg-x" type="button" data-close aria-label="Close">×</button><h3>${esc(title)}</h3>${intro ? `<p class="flow-muted">${intro}</p>` : ''}${body || ''}<p class="flow-err" role="alert"></p><div class="flow-btns"><button class="flow-btn flow-ghost" type="button" data-close>Close</button>${submit ? `<button class="flow-btn flow-primary" type="submit">${esc(submit)}</button>` : ''}</div></form>`;
     document.body.appendChild(wrap);
     const form = wrap.firstElementChild, err = form.querySelector('.flow-err'), close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
     const onKey = (e) => { if (e.key === 'Escape') close(); };
