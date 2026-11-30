@@ -18,8 +18,10 @@ export const balanceOpen = (l, total) => !flowPaid(l) || (Number(l.paid_amount) 
 /** The badge in lead views: "Paid ₹49" or "Unpaid ₹49". null for a lead with no confirmation fee. */
 export function paidBadge(l) {
   if (!l || l.confirm_fee == null) return null;
-  const amt = '₹' + Number(l.confirm_fee);
-  return l.confirm_paid_at ? { text: 'Paid ' + amt, tone: 'good' } : { text: 'Unpaid ' + amt, tone: 'warn' };
+  const fee = Number(l.confirm_fee), got = Number(l.paid_amount) || 0;
+  // Once more than the confirmation fee has come in, the badge shows what the customer has paid in total, not the fee alone.
+  if (l.confirm_paid_at) return { text: 'Paid ₹' + (got > fee ? got : fee).toLocaleString('en-IN'), tone: 'good' };
+  return { text: 'Unpaid ₹' + fee, tone: 'warn' };
 }
 /** The quote and visit state shown next to the step bar: Quote sent, Approved, Work started, Ready, Delivered. null when there is nothing yet. */
 export function visitSub(l) {

@@ -50,3 +50,8 @@ test('paidInfo: paid needs a received amount; completed, lost and assigned booki
   assert.equal(paidInfo(L(1, { paid_amount: 899, status: 'completed' })).needsMechanic, false);
   assert.equal(paidInfo(L(1, { confirm_fee: 49 })).paid, false, 'a fee that was not paid is not paid');
 });
+
+test('the paid amount is the total the customer has paid, not the ₹49 confirmation fee alone', () => {
+  assert.equal(paidInfo(L(1, { confirm_fee: 49, confirm_paid_at: '2026-11-28T10:00:00Z', paid_amount: 13370, status: 'completed' })).amount, 13370);
+  assert.equal(paidInfo(L(1, { confirm_fee: 49, confirm_paid_at: '2026-11-28T10:00:00Z', paid_amount: 49, status: 'paid' })).amount, 49);
+});

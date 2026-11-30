@@ -63,3 +63,12 @@ export function customerPayLinkMessage(f = {}) {
   const url = String(f.url || '').trim(); if (!/^https:\/\//.test(url)) return '';
   return `Hi${firstName(f.name) ? ' ' + firstName(f.name) : ''}, here is your secure link to pay${f.amount > 0 ? ' ₹' + Number(f.amount).toLocaleString('en-IN') : ''} for ${f.bookingId ? 'booking ' + f.bookingId : 'your request'}: ${url}`;
 }
+
+/** Message to the MECHANIC or GARAGE with the details of a finished booking, for their records and the balance still to be collected. f: { name (partner), bookingId, service, bike, area, date, total, paid, left }. No customer phone or street address. */
+export function partnerDetailsMessage(f = {}) {
+  const line = (k, v) => (v ? `${k}: ${v}\n` : '');
+  const rs = (n) => (Number.isFinite(Number(n)) && n !== '' && n != null ? '₹' + Number(n).toLocaleString('en-IN') : '');
+  return `Hi${firstName(f.name) ? ' ' + firstName(f.name) : ''}, Mechanix Pro ${f.bookingId ? 'booking ' + f.bookingId : 'job'} details.\n\n` + line('Service', f.service) + line('Vehicle', f.bike) + line('Area', f.area) + line('Date', dayText(f.date))
+    + line('Bill total', rs(f.total)) + line('Customer has paid', rs(f.paid)) + line('Balance to collect', Number(f.left) > 0 ? rs(f.left) : '')
+    + (Number(f.left) > 0 ? '\nThe customer is being asked to pay the balance online with a payment link.' : '');
+}

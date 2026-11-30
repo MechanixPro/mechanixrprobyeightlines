@@ -24,7 +24,7 @@ export function nextStep(status) { const n = NEXT[status]; return n ? { label: n
 
 // Paid bookings must stand out. "Paid" = a confirmation fee or payment was received. "Needs a garage" = paid, still open, no garage (or earlier mechanic) assigned.
 export function paidInfo(l) {
-  const fee = l.confirm_paid_at && l.confirm_fee != null ? Number(l.confirm_fee) : 0, amount = fee || Number(l.paid_amount) || 0;
+  const fee = l.confirm_paid_at && l.confirm_fee != null ? Number(l.confirm_fee) : 0, amount = Math.max(fee, Number(l.paid_amount) || 0);   // the total paid so far; the fee alone only until more comes in
   const paid = amount > 0 && !!(l.confirm_paid_at || Number(l.paid_amount) > 0);
   const open = !['completed', 'lost', 'junk'].includes(l.status);
   return { paid, amount, open, needsMechanic: paid && open && !l.mechanic_id && !l.garage_id };

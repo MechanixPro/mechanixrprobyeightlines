@@ -37,3 +37,24 @@ test('Admin "Take a payment" and the Crew "Custom amount link" respect it', () =
   assert.match(src('crm/crm.js'), /!flowPaid\(l\)\s*&&\s*!\['lost', 'junk'\]\.includes\(l\.status\) \? '<button class="btn wa" type="button" data-act="payLink"/);
   assert.equal(src('admin/flow-rules.js'), src('crm/flow-rules.js'));
 });
+
+test('the Paid badge shows the total received once it is more than the confirmation fee', async () => {
+  const { paidBadge } = await import('../admin/flow-rules.js');
+  assert.equal(paidBadge({ confirm_fee: 49, confirm_paid_at: 'x', paid_amount: 13370 }).text, 'Paid ₹13,370');
+  assert.equal(paidBadge({ confirm_fee: 49, confirm_paid_at: 'x', paid_amount: 49 }).text, 'Paid ₹49');
+  assert.equal(paidBadge({ confirm_fee: 49, confirm_paid_at: null, paid_amount: 0 }).text, 'Unpaid ₹49');
+  assert.equal(paidBadge({ confirm_fee: 49 }).tone, 'warn');
+});
+
+test('partnerDetailsMessage tells the mechanic or garage the job and the balance, with no customer phone or street address', async () => {
+  const { partnerDetailsMessage } = await import('../admin/tell-mechanic.js');
+  const m = partnerDetailsMessage({ name: 'Ravi Kumar', bookingId: 'MP-26-27-0001', service: 'General service', bike: 'Honda Activa', area: 'HSR Layout', date: '2026-11-29', total: 1299, paid: 49, left: 1250 });
+  assert.match(m, /^Hi Ravi,/); assert.match(m, /MP-26-27-0001/); assert.match(m, /Balance to collect: ₹1,250/); assert.match(m, /paid: ₹49/);
+  assert.doesNotMatch(m, /\b\d{10}\b/);
+  assert.doesNotMatch(partnerDetailsMessage({ name: 'Ravi', left: 0, total: 500, paid: 500 }), /Balance to collect/);
+});
+test('the Done booking has the partner share and the Ask for payment button', () => {
+  const a = src('admin/admin.js');
+  assert.match(a, /data-share="partner"/); assert.match(a, /data-act="askPay"/); assert.match(a, /async askPay\(btn\)/);
+  assert.equal(src('admin/tell-mechanic.js'), src('crm/tell-mechanic.js'));
+});

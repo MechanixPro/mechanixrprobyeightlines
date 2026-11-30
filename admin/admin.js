@@ -18,7 +18,7 @@ import { docKey, latestDocs, nextDocKey, combineDocs, mechanicCut, snapshotRow, 
 import { jobAccount, mechanicAccount, summaryCards } from './ledger.js';
 import { buildEntry } from './ledger-forms.js';
 import { filterAccounts, salesCsv, ledgerCsv, entryLabel } from './sales-view.js';
-import { tellUrl, customerDetailsMessage, customerPayLinkMessage } from './tell-mechanic.js';
+import { tellUrl, customerDetailsMessage, customerPayLinkMessage, partnerDetailsMessage } from './tell-mechanic.js';
 import { effectiveRate, jobSplit, cleanCommission, payoutShareText, statementShareText, PLACES } from './commission.js';
 import { customerSummaries, customerLeads, normPhone, bookingRows, summarize } from './customer-bookings.js';
 import { adsConversions } from './ads-export.js';
@@ -223,6 +223,7 @@ async function loadGarageState() {
     S.garagePick = (pick || []).filter((g) => g.status !== 'paused');
     try { const own = new Map(((await adminRpc('admin_lead_owners')) || []).map((r) => [r.lead_id, r.owner_name])); [S.leads, S.junkLeads || []].forEach((rows) => rows.forEach((l) => { l.owner_name = own.get(l.id) || null; })); } catch { /* function not installed yet: cards simply show no owner */ }
     [S.leads, S.junkLeads || []].forEach((rows) => rows.forEach((l) => { const r = by.get(l.id); l.garage_id = r ? r.garage_id : null; l.garage_name = r ? r.garage : null; }));
+    try { const ids = [...new Set([...by.values()].map((r) => r.garage_id).filter(Boolean))]; if (ids.length) { const { data: gm } = await sb.from('garages').select('id,mobile').in('id', ids); const mob = new Map((gm || []).map((g) => [g.id, g.mobile])); S.leads.forEach((l) => { l.garage_mobile = l.garage_id ? (mob.get(l.garage_id) || null) : null; }); } } catch { /* the share button then says there is no number */ }
   } catch (e) { console.error('garage state', e); }
 }
 async function loadInvoices() {
@@ -745,7 +746,17 @@ function shareBtns(l) {
   const b = bikeOf(l), bike = b ? [b.brand && b.brand !== 'Other' ? b.brand : '', b.model].filter(Boolean).join(' ') : '';
   const details = tellUrl(l.phone, customerDetailsMessage({ name: l.name, bookingId: l.booking_id, service: [svcName(l.service_id), ...(l.addons || []).map((x) => svcName(x))].filter(Boolean).join(' + '), bike, area: l.area, date: l.preferred_date, slot: l.preferred_slot }));
   const pay = l.payment_link ? tellUrl(l.phone, customerPayLinkMessage({ name: l.name, bookingId: l.booking_id, amount: l.amount_due, url: l.payment_link })) : null;
-  return (details ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="details" href="${esc(details)}">Share booking details on WhatsApp</a>` : '') + (pay ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="paylink" href="${esc(pay)}">Share payment link on WhatsApp</a>` : '');
+  // A booked or finished booking: share its details with the mechanic or garage, and ask the customer to pay what is left with a payment link.
+  let partner = '', ask = '';
+  if (BOOKED_STATUSES.includes(l.status)) {
+    const m = S.mechanics.find((x) => x.id === l.mechanic_id), pName = l.garage_id ? (l.garage_name || 'the garage') : (m ? m.name : ''), pPhone = l.garage_id ? l.garage_mobile : (m && m.phone);
+    const a = salesModel().accounts.find((x) => x.lead_id === l.id), total = a ? a.total : null, got = a ? a.collected : (Number(l.paid_amount) || 0), left = a ? Math.max(0, a.outstanding) : 0;
+    const svc = [svcName(l.service_id), ...(l.addons || []).map((x) => svcName(x))].filter(Boolean).join(' + ');
+    const url = pName && pPhone ? tellUrl(pPhone, partnerDetailsMessage({ name: pName, bookingId: l.booking_id, service: svc, bike, area: l.area, date: l.preferred_date, total, paid: got, left })) : null;
+    partner = url ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="partner" href="${esc(url)}">Share details with ${esc(String(pName).split(' ')[0])}</a>` : (pName ? '' : '<span class="tiny muted">No mechanic or garage yet, so there is nobody to share the details with.</span>');
+    if (l.status === 'completed' && left > 0.5) ask = `<button class="btn btn-primary btn-sm" type="button" data-act="askPay" data-left="${Math.ceil(left)}">Ask for payment, ${rupee(Math.ceil(left))}</button>`;
+  }
+  return (details ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="details" href="${esc(details)}">Share booking details on WhatsApp</a>` : '') + partner + ask + (pay ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="paylink" href="${esc(pay)}">Share payment link on WhatsApp</a>` : '');
 }
 const waLink = (phone, text) => 'https://wa.me/91' + String(phone || '').replace(/\D/g, '').slice(-10) + '?text=' + encodeURIComponent(text);
 function payoutCard(l) {
@@ -1778,6 +1789,18 @@ const ACT = {
     const why = data?.error || (error?.context?.json ? (await error.context.json().catch(() => null))?.error : '') || '';
     if (error || data?.error) return toast('Could not create link: ' + (why || (error && error.message) || 'try again'));
     toast(data.whatsapp_sent ? 'Payment link sent on WhatsApp' + (data.emailed ? ' and email' : '') : data.emailed ? 'Link emailed to the customer. To send on WhatsApp too, tap Send link on WhatsApp.' : data.has_email ? 'Link created, but the email could not be sent. Tap Send link on WhatsApp.' : 'Link created. No email on file and WhatsApp automation is not connected, so tap Send link on WhatsApp.'); await loadLeads(); openLead(l.id, true);
+  },
+  async askPay(btn) {
+    const l = S.leads.find((x) => x.id === S.open), amount = parseInt(btn && btn.dataset ? btn.dataset.left : '', 10);
+    if (!l || !(amount > 0)) return toast('Nothing is left to pay');
+    const { data, error } = await sb.functions.invoke('payment-link', { body: { lead_id: l.id, amount, send_whatsapp: false } });
+    const why = data?.error || (error?.context?.json ? (await error.context.json().catch(() => null))?.error : '') || '';
+    if (error || data?.error) return toast('Could not create the payment link: ' + (why || (error && error.message) || 'try again'));
+    await loadLeads(); const l2 = S.leads.find((x) => x.id === l.id);
+    const text = l2 && l2.payment_link ? customerPayLinkMessage({ name: l2.name, bookingId: l2.booking_id, amount, url: l2.payment_link }) : '';
+    const wa = text ? tellUrl(l2.phone, text) : null;
+    if (wa) { const w = window.open(wa, '_blank', 'noopener'); toast(w ? 'Payment link ready. WhatsApp is open with the message.' : 'Payment link ready. Tap "Share payment link on WhatsApp" to send it.'); } else toast('Payment link created, but there is no phone to message.');
+    openLead(l.id, true);
   },
   async emailLink() {
     const l = S.leads.find((x) => x.id === S.open), amount = parseInt($('#pa').value, 10), email = $('#pe').value.trim();
