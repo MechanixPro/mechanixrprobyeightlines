@@ -50,7 +50,7 @@ const formBody = (g = {}) => {
 const readForm = (f) => ({ ...Object.fromEntries(['name', 'owner_name', 'mobile', 'address', 'landmark', 'pincode', 'lat', 'lng', 'open_days', 'open_time', 'close_time', 'bays', 'notes'].map((k) => [k, f.querySelector(`[name=${k}]`).value])),
   categories: [...f.querySelectorAll('[name=categories]:checked')].map((x) => x.value) });
 
-export function createGaragesView({ rpc, dialog, toast, openBooking, extra, refresh, openLedger }) {
+export function createGaragesView({ rpc, dialog, toast, openBooking, extra, refresh, openLedger, standardRate }) {
   let root = null, rowsCache = [];
   const terms = createAgreementTerms({ rpc, dialog, toast });
   const msg = (e) => String((e && e.message) || e || 'Something went wrong. Try again.');
@@ -125,8 +125,8 @@ export function createGaragesView({ rpc, dialog, toast, openBooking, extra, refr
   }
   // The garage's own revenue split: its share of the service amount before GST. Empty means the standard garage rate. Saved with the audit log.
   async function split(id, name) {
-    const g = (rowsCache || []).find((x) => x.id === id) || {}, info = extra ? extra({ id, payout_rate: g.payout_rate }) : null, cur = g.payout_rate > 0 ? g.payout_rate : '';
-    dialog({ title: 'Revenue split: ' + esc(name), intro: 'The garage gets this share of the service amount before GST. The rest is the company\'s. GST is never part of either share. Empty uses the standard garage rate' + (info ? ' (' + info.rate + '%).' : '.') + ' A single job can still be changed from its own Commission card.',
+    const g = (rowsCache || []).find((x) => x.id === id) || {}, std = standardRate ? standardRate() : null, cur = g.payout_rate > 0 ? g.payout_rate : '';
+    dialog({ title: 'Revenue split: ' + esc(name), intro: 'The garage gets this share of the service amount before GST. The rest is the company\'s. GST is never part of either share. Empty uses the standard garage rate' + (std ? ' (' + std + '%).' : '.') + ' A single job can still be changed from its own Commission card.',
       body: `<label class="flow-label" for="gs-r">Garage share (%)</label><input id="gs-r" name="rate" inputmode="numeric" maxlength="3" value="${esc(cur)}" placeholder="Standard rate" autocomplete="off"><p class="flow-muted" id="gs-s"></p>`,
       submit: 'Save', onOpen: (f) => { const show = () => { const n = parseInt(f.rate.value, 10), sp = f.querySelector('#gs-s'); if (sp) sp.textContent = Number.isFinite(n) && n >= 0 && n <= 100 ? `On a ₹1,000 job: the garage gets ₹${(10 * n).toLocaleString('en-IN')} and the company keeps ₹${(10 * (100 - n)).toLocaleString('en-IN')} (before GST).` : ''; }; f.rate.addEventListener('input', show); show(); },
       onSubmit: async (f, d) => {

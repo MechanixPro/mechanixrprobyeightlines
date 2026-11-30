@@ -38,3 +38,9 @@ test('the Garages list shows the same details as the Mechanics list, and the Par
   assert.match(src('admin/nav.js'), /\['mechledger', 'Partner ledgers'\]/);
   const m = src('supabase/migrations/20270159000000_garage_partner_split.sql'); assert.match(m, /add column if not exists payout_rate/); assert.match(m, /function public\.admin_garage_partners/); assert.match(m, /function public\.admin_garage_rate_set/);
 });
+
+test('the revenue split dialog names the standard rate (not the garage\'s own) and the ledger says garage for a garage', () => {
+  const v = src('admin/garages-view.js'), a = src('admin/admin.js');
+  assert.match(v, /standardRate \? standardRate\(\) : null/); assert.match(a, /standardRate: \(\) => Math\.round\(Number\(S\.settings\.garage_pct\) \|\| 30\)/);
+  assert.match(a, /Paid out to the \$\{a\.kind === 'garage' \? 'garage' : 'mechanic'\}/);
+});

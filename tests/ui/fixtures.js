@@ -155,6 +155,10 @@ const gEstimates = [{ id: 'es-1', assignment_id: 'as-1', lead_id: 'lead-6', book
 Object.assign(crewHandlers, {
   crm_garage_access_list: () => gAccess, crm_garage_assignments_list: (a) => (a.p_lead ? gAssign.filter((x) => x.lead_id === a.p_lead) : gAssign), crm_garage_estimates_inbox: (a) => gEstimates.filter((e) => !a.p_status || e.status === a.p_status),
 });
+// Admin Partners > Garages (placeholders only): two garages, one with its own split, one job done at a garage, so the list shows its figures.
+const aGarageRows = [{ id: 'g-1', code: 'G-0001', name: '[Garage Name One]', owner_name: '[Owner Name]', mobile: ph(81), pincode: '560102', address: '[Address]', status: 'live', tier: 'bronze', payout_rate: 75 }, { id: 'g-2', code: 'G-0002', name: '[Garage Name Two]', owner_name: '[Owner Name]', mobile: ph(82), pincode: '560103', address: '[Address]', status: 'live', tier: 'bronze', payout_rate: null }];
+Object.assign(adminRpc, { admin_garage_list: () => aGarageRows, admin_garage_deleted_list: () => [], admin_garage_partners: () => aGarageRows, admin_garage_job_map: () => [{ lead_id: 'lead-21', garage_id: 'g-1', garage: '[Garage Name One]' }], admin_garage_rate_set: (a) => { const g = aGarageRows.find((x) => x.id === a.p_id); if (g) g.payout_rate = a.p_rate; return null; } });
+
 Object.assign(adminRpc, { crm_garage_picker: () => [{ id: 'g-1', name: '[Garage Name]', code: 'G-0001', pincode: '560102', status: 'live' }], crm_garage_access_list: crewHandlers.crm_garage_access_list, crm_garage_assignments_list: crewHandlers.crm_garage_assignments_list, crm_garage_estimates_inbox: crewHandlers.crm_garage_estimates_inbox });
 
 // Crew screens that read their own list RPCs (Inbox, Web leads, RSA, Tickets, Visits, Garages, Garage app, Mechanics, Knowledge, Follow-ups). Placeholders only.
