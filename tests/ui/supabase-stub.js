@@ -36,6 +36,7 @@ async function rpcImpl(name, args) {
   await wait(5);
   const h = fixtures.crewHandlers[name] || fixtures.writeResults[name] || fixtures.adminRpc[name];
   if (name === 'crm_me' && u.persona && fixtures.personas[u.persona]) return { data: fixtures.personas[u.persona], error: null };
+  if (name === 'crm_queue' && u.noAll && args && args.p_view === 'all') return { data: null, error: { message: 'supervisors only', code: '42501' } };   // the real database: only the supervisor role may read the whole queue
   if (u.denied && u.denied.includes(name)) return { data: null, error: { message: 'you do not have permission to do this', code: '42501' } };
   if (!h) { if (!unknown.has(name)) { unknown.add(name); console.warn('[harness] no fixture for rpc ' + name); } return { data: null, error: null }; }
   if (u.scenario === 'empty') { const e = emptyCrew(name, args); if (e !== undefined) return { data: e, error: null }; }
