@@ -368,7 +368,7 @@ function card(l) {
 const rupee2 = (n) => '₹' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(Number(n) || 0) ? 0 : 2, maximumFractionDigits: 2 });
 async function openLead(id, kind) {
   S.open = id; S.busy = true;
-  try { S.detail = await rpc('crm_lead', { p_id: id }); S.rating = await rpc('crm_lead_rating', { p_lead: id }).catch(() => null); S.money = await rpc('crm_lead_money', { p_lead: id }).catch(() => null); S.handover = await rpc('crm_handovers', { p_lead: id }).catch(() => null); S.flow = await flow.load(id); S.detail.lead = flow.withFlow(S.detail.lead, S.flow); if (can('assign_leads')) S.users = await ctx.users(); } catch (e) { toast(clean(e), true); S.busy = false; return; }
+  try { S.detail = await rpc('crm_lead', { p_id: id }); S.rating = await rpc('crm_lead_rating', { p_lead: id }).catch(() => null); S.money = await rpc('crm_lead_money', { p_lead: id }).catch(() => null); S.handover = await rpc('crm_handovers', { p_lead: id }).catch(() => null); S.flow = await flow.load(id); S.detail.lead = flow.withFlow(S.detail.lead, S.flow); if (S.money) { S.detail.lead.paid_amount = Number(S.money.paid) || 0; if (S.money.invoice_total != null) S.detail.lead.invoice_total = Number(S.money.invoice_total); }   // the badge shows what the customer has paid in total and what is due, not the confirmation fee if (can('assign_leads')) S.users = await ctx.users(); } catch (e) { toast(clean(e), true); S.busy = false; return; }
   S.busy = false; S.kind = kind || 'note'; renderSheet();
 }
 // New booking head (redesign, Crew stage 1). On by default; open Crew with ?ui=2 to turn it on again, ?ui=1 to turn it off for this browser.

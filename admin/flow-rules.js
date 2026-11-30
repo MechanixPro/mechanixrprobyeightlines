@@ -20,7 +20,10 @@ export function paidBadge(l) {
   if (!l || l.confirm_fee == null) return null;
   const fee = Number(l.confirm_fee), got = Number(l.paid_amount) || 0;
   // Once more than the confirmation fee has come in, the badge shows what the customer has paid in total, not the fee alone.
-  if (l.confirm_paid_at) return { text: 'Paid ₹' + (got > fee ? got : fee).toLocaleString('en-IN'), tone: 'good' };
+  if (l.confirm_paid_at) {
+    const paid = got > fee ? got : fee, total = Number(l.invoice_total), due = Number.isFinite(total) && total > paid + 0.5 ? Math.round(total - paid) : 0;
+    return { text: 'Paid ₹' + paid.toLocaleString('en-IN') + (due ? ' · Due ₹' + due.toLocaleString('en-IN') : ''), tone: due ? 'warn' : 'good' };
+  }
   return { text: 'Unpaid ₹' + fee, tone: 'warn' };
 }
 /** The quote and visit state shown next to the step bar: Quote sent, Approved, Work started, Ready, Delivered. null when there is nothing yet. */

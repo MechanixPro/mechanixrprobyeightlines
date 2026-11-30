@@ -64,3 +64,11 @@ test('Crew has the same Done buttons: share with the technician and Ask for paym
   assert.match(c, /data-share="partner"/); assert.match(c, /data-act="askPay"/); assert.match(c, /act === 'askPay'/); assert.match(c, /doneShares\(l\)/);
   assert.match(c, /desk-payment-link', \{ body: \{ lead_id: l\.id, amount, send_whatsapp: false/);
 });
+
+test('the Paid badge also says what is still due when the invoice total is known', async () => {
+  const { paidBadge } = await import('../crm/flow-rules.js');
+  const b = paidBadge({ confirm_fee: 69, confirm_paid_at: 'x', paid_amount: 69, invoice_total: 1299 });
+  assert.equal(b.text, 'Paid ₹69 · Due ₹1,230'); assert.equal(b.tone, 'warn');
+  assert.equal(paidBadge({ confirm_fee: 69, confirm_paid_at: 'x', paid_amount: 1299, invoice_total: 1299 }).text, 'Paid ₹1,299');
+  assert.match(src('crm/crm.js'), /S\.detail\.lead\.paid_amount = Number\(S\.money\.paid\)/);
+});

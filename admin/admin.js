@@ -748,22 +748,29 @@ async function syncCommissionSnapshots() {
   if (!rows.length) return;
   try { await adminRpc('admin_commission_sync', { p_rows: rows }); await loadCommissions(); } catch (e) { console.error('commission sync', e); }
 }
+// A booked or finished booking: share its details with the mechanic or garage, and ask the customer to pay what is left with a payment link.
+// These sit in the quick-action row at the top of the sheet, next to WhatsApp, Call and Invoice, so they are seen without scrolling.
+function doneActions(l) {
+  if (!BOOKED_STATUSES.includes(l.status)) return '';
+  try {
+    const b = bikeOf(l), bike = b ? [b.brand && b.brand !== 'Other' ? b.brand : '', b.model].filter(Boolean).join(' ') : '';
+    const m = S.mechanics.find((x) => x.id === l.mechanic_id), pName = l.garage_id ? (l.garage_name || 'the garage') : (m ? m.name : ''), pPhone = l.garage_id ? l.garage_mobile : (m && m.phone);
+    const a = salesModel().accounts.find((x) => x.lead_id === l.id), inv = a ? null : buildInvoice(withBike(l), S.services, { customer: S.customers.find((cu) => cu.id === l.customer_id), bike: b });
+    const total = a ? a.total : inv.total, got = a ? a.collected : (Number(l.paid_amount) || 0), left = Math.max(0, a ? a.outstanding : total - got);
+    const svc = [svcName(l.service_id), ...(l.addons || []).map((x) => svcName(x))].filter(Boolean).join(' + ');
+    const url = pName && pPhone ? tellUrl(pPhone, partnerDetailsMessage({ name: pName, bookingId: l.booking_id, service: svc, bike, area: l.area, date: l.preferred_date, total, paid: got, left })) : null;
+    const partner = url ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="partner" href="${esc(url)}">Share details with ${esc(String(pName).split(' ')[0])}</a>`
+      : `<button class="btn btn-ghost btn-sm" type="button" data-act="needPartner">Share details with mechanic or garage</button>`;
+    const ask = l.status === 'completed' && left > 0.5 ? `<button class="btn btn-primary btn-sm" type="button" data-act="askPay" data-left="${Math.ceil(left)}">Ask for payment, ${rupee(Math.ceil(left))}</button>` : '';
+    return partner + ask;
+  } catch (e) { console.error('doneActions', e); return ''; }
+}
 // Share the booking details or the payment link with the CUSTOMER on WhatsApp (wa.me, nothing is sent from here). Neither message carries a phone or street address.
 function shareBtns(l) {
   const b = bikeOf(l), bike = b ? [b.brand && b.brand !== 'Other' ? b.brand : '', b.model].filter(Boolean).join(' ') : '';
   const details = tellUrl(l.phone, customerDetailsMessage({ name: l.name, bookingId: l.booking_id, service: [svcName(l.service_id), ...(l.addons || []).map((x) => svcName(x))].filter(Boolean).join(' + '), bike, area: l.area, date: l.preferred_date, slot: l.preferred_slot }));
   const pay = l.payment_link ? tellUrl(l.phone, customerPayLinkMessage({ name: l.name, bookingId: l.booking_id, amount: l.amount_due, url: l.payment_link })) : null;
-  // A booked or finished booking: share its details with the mechanic or garage, and ask the customer to pay what is left with a payment link.
-  let partner = '', ask = '';
-  if (BOOKED_STATUSES.includes(l.status)) {
-    const m = S.mechanics.find((x) => x.id === l.mechanic_id), pName = l.garage_id ? (l.garage_name || 'the garage') : (m ? m.name : ''), pPhone = l.garage_id ? l.garage_mobile : (m && m.phone);
-    const a = salesModel().accounts.find((x) => x.lead_id === l.id), total = a ? a.total : null, got = a ? a.collected : (Number(l.paid_amount) || 0), left = a ? Math.max(0, a.outstanding) : 0;
-    const svc = [svcName(l.service_id), ...(l.addons || []).map((x) => svcName(x))].filter(Boolean).join(' + ');
-    const url = pName && pPhone ? tellUrl(pPhone, partnerDetailsMessage({ name: pName, bookingId: l.booking_id, service: svc, bike, area: l.area, date: l.preferred_date, total, paid: got, left })) : null;
-    partner = url ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="partner" href="${esc(url)}">Share details with ${esc(String(pName).split(' ')[0])}</a>` : (pName ? '' : '<span class="tiny muted">No mechanic or garage yet, so there is nobody to share the details with.</span>');
-    if (l.status === 'completed' && left > 0.5) ask = `<button class="btn btn-primary btn-sm" type="button" data-act="askPay" data-left="${Math.ceil(left)}">Ask for payment, ${rupee(Math.ceil(left))}</button>`;
-  }
-  return (details ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="details" href="${esc(details)}">Share booking details on WhatsApp</a>` : '') + partner + ask + (pay ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="paylink" href="${esc(pay)}">Share payment link on WhatsApp</a>` : '');
+  return (details ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="details" href="${esc(details)}">Share booking details on WhatsApp</a>` : '') + (pay ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="paylink" href="${esc(pay)}">Share payment link on WhatsApp</a>` : '');
 }
 const waLink = (phone, text) => 'https://wa.me/91' + String(phone || '').replace(/\D/g, '').slice(-10) + '?text=' + encodeURIComponent(text);
 function payoutCard(l) {
@@ -1033,7 +1040,7 @@ async function openLeadBase(id, silent) {
   ${newUi() ? `<div id="headNew">${headNew(l)}</div>${nextBtn(l)}` : `${stepBar(l)}${nextBtn(l)}`}
   ${newUi() ? '' : '<div id="flowCard"></div>'}
   ${newUi() ? '' : summaryStrip(l)}
-  <div class="qa"><a class="btn btn-wa btn-sm" href="${wa}" target="_blank" rel="noopener">WhatsApp</a><a class="btn btn-ghost btn-sm" href="tel:+91${esc(l.phone)}">Call</a><button class="btn btn-ghost btn-sm" type="button" data-act="invoice">Invoice</button>${l.booking_id || ['lost', 'junk'].includes(l.status) ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-act="giveId">Give booking ID</button>'}<button class="btn btn-ghost btn-sm" type="button" data-act="confirmBooking">Confirm and email customer</button>${!l.booking_id && !BOOKED_STATUSES.includes(l.status) && l.status !== 'junk' ? '<button class="btn btn-ghost btn-sm" type="button" data-act="markJunk">Mark as junk</button>' : ''}${l.status === 'junk' ? '<button class="btn btn-ghost btn-sm" type="button" data-act="restoreJunk">Restore</button>' : ''}<button class="btn btn-ghost btn-sm" type="button" data-act="issueFromLead">Log an issue</button></div>
+  <div class="qa"><a class="btn btn-wa btn-sm" href="${wa}" target="_blank" rel="noopener">WhatsApp</a><a class="btn btn-ghost btn-sm" href="tel:+91${esc(l.phone)}">Call</a><button class="btn btn-ghost btn-sm" type="button" data-act="invoice">Invoice</button>${doneActions(l)}${l.booking_id || ['lost', 'junk'].includes(l.status) ? '' : '<button class="btn btn-ghost btn-sm" type="button" data-act="giveId">Give booking ID</button>'}<button class="btn btn-ghost btn-sm" type="button" data-act="confirmBooking">Confirm and email customer</button>${!l.booking_id && !BOOKED_STATUSES.includes(l.status) && l.status !== 'junk' ? '<button class="btn btn-ghost btn-sm" type="button" data-act="markJunk">Mark as junk</button>' : ''}${l.status === 'junk' ? '<button class="btn btn-ghost btn-sm" type="button" data-act="restoreJunk">Restore</button>' : ''}<button class="btn btn-ghost btn-sm" type="button" data-act="issueFromLead">Log an issue</button></div>
   ${newUi() ? `<div class="dtabs" role="tablist" aria-label="Booking sections">${dtab('overview', 'Overview')}${dtab('estimate', 'Estimate and invoice')}${dtab('money', 'Money')}${dtab('partner', 'Partner')}${dtab('timeline', 'Timeline')}</div>
   ${panel('overview', `<div id="flowCard"></div>${DETAILS}${customerVehicleCard(l)}${customerCard(l)}${adCard(l)}${P_UPDATE}${serviceEditCard(l)}${P_DEL}`)}
   ${panel('estimate', `${invoiceCard(l)}`)}
@@ -1797,6 +1804,7 @@ const ACT = {
     if (error || data?.error) return toast('Could not create link: ' + (why || (error && error.message) || 'try again'));
     toast(data.whatsapp_sent ? 'Payment link sent on WhatsApp' + (data.emailed ? ' and email' : '') : data.emailed ? 'Link emailed to the customer. To send on WhatsApp too, tap Send link on WhatsApp.' : data.has_email ? 'Link created, but the email could not be sent. Tap Send link on WhatsApp.' : 'Link created. No email on file and WhatsApp automation is not connected, so tap Send link on WhatsApp.'); await loadLeads(); openLead(l.id, true);
   },
+  needPartner() { const l = S.leads.find((x) => x.id === S.open); toast(l && (l.mechanic_id || l.garage_id) ? 'No phone number is saved for the mechanic or garage. Add it in Mechanics or Garages.' : 'Nobody is assigned to this booking yet. Assign a mechanic or garage first (Partner tab).'); },
   async askPay(btn) {
     const l = S.leads.find((x) => x.id === S.open), amount = parseInt(btn && btn.dataset ? btn.dataset.left : '', 10);
     if (!l || !(amount > 0)) return toast('Nothing is left to pay');
