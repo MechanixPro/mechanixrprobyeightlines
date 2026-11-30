@@ -43,6 +43,14 @@ export function canConfirmBooking(lead, me) {
   if (!lead || bookingLabel(lead) || ['lost', 'junk'].includes(lead.status)) return false;
   return !!(me && me.canCreate && (me.boss || !lead.crm_owner || lead.crm_owner === me.userId));
 }
+/** Why 'Confirm booking' is not shown on a lead without a booking ID, in plain words ('' when it is shown or the lead already has an ID). */
+export function confirmBlockReason(lead, me) {
+  if (!lead || bookingLabel(lead) || canConfirmBooking(lead, me)) return '';
+  if (lead.status === 'junk') return 'This lead is marked as junk, so it cannot get a booking ID. An admin can restore it.';
+  if (lead.status === 'lost') return 'This lead is closed as lost. A supervisor can reopen it before it gets a booking ID.';
+  if (!me || !me.canCreate) return 'Your role cannot give booking IDs. Ask a supervisor to confirm this booking.';
+  return 'This lead is with another agent, so only they or a supervisor can give its booking ID. Ask them, or a supervisor, to confirm it.';
+}
 /** Mark as junk and Restore are admin only (not the other desk roles). A confirmed booking is never junk. */
 export const canMarkJunk = (lead, isAdmin) => isAdmin === true && !!lead && lead.status !== 'junk' && !bookingLabel(lead) && !BOOKED.includes(lead.status);
 export const canRestoreJunk = (lead, isAdmin) => isAdmin === true && isJunk(lead);
