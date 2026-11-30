@@ -81,3 +81,12 @@ test('the Done booking sends the payment link to the mechanic or garage for the 
   const f = src('supabase/functions/mechanic-pay-link/index.ts');
   assert.match(f, /createCollectLink/); assert.doesNotMatch(f, /createPaymentLink\(/);   // the collect gateway, where the remittance is recorded
 });
+
+test('Dispatch has All, Today and Overdue, in Admin and Crew', () => {
+  for (const d of ['admin', 'crm']) {
+    const f = src(d + '/flow-core.js');
+    assert.match(f, /data-dfilter/); assert.match(f, /fbtn\('today', 'Today'/); assert.match(f, /r\.preferred_date === day/);
+    assert.match(f, /const df = e\.target\.closest\('\[data-dfilter\]'\)/);
+  }
+  assert.equal(src('admin/flow-core.js'), src('crm/flow-core.js'));
+});

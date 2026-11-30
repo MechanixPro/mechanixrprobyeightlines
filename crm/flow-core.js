@@ -431,9 +431,16 @@ export function createFlow(deps) {
     if (win) { win.opener = null; win.location.href = wa; } else window.open(wa, '_blank', 'noopener');
     try { await rpc('crm_log', { p_id: row.id, p_kind: 'note', p_body: toldNoteBody(row.mechanic_name), p_next_action: null, p_status: null, p_lost_reason: null }); t.told = { at: new Date().toISOString() }; } catch (e) { toast('WhatsApp opened, but the note could not be saved: ' + cleanErr(e), true); }
   }
+  let dFilter = 'all';   // Dispatch view: all, today or overdue (India time)
+  const istDay = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   function dispatchHtml(rows, seen, tell) {
-    const list = dispatchOrder(rows || []);
-    if (!list.length) return emptyState({ title: 'No paid bookings waiting', text: 'New paid bookings appear here first.' });
+    const all = dispatchOrder(rows || []), day = istDay();
+    if (!all.length) return emptyState({ title: 'No paid bookings waiting', text: 'New paid bookings appear here first.' });
+    const nToday = all.filter((r) => r.preferred_date === day).length, nOver = all.filter((r) => r.preferred_date && r.preferred_date < day).length;
+    const list = dFilter === 'today' ? all.filter((r) => r.preferred_date === day) : dFilter === 'overdue' ? all.filter((r) => r.preferred_date && r.preferred_date < day) : all;
+    const fbtn = (k, t, n) => `<button type="button" class="flow-btn flow-ghost" data-dfilter="${k}" aria-pressed="${dFilter === k}">${t} <span class="flow-dcount">${n}</span></button>`;
+    const filters = `<div class="flow-dfilter" role="group" aria-label="Show bookings for">${fbtn('all', 'All', all.length)}${fbtn('today', 'Today', nToday)}${fbtn('overdue', 'Overdue', nOver)}</div>`;
+    if (!list.length) return filters + emptyState({ title: dFilter === 'today' ? 'Nothing for today' : 'Nothing overdue', text: dFilter === 'today' ? 'No paid booking is dated today.' : 'No paid booking has a date that has passed.' });
     const un = list.filter((r) => !isHandled(r)), on = list.filter(isHandled);
     const gdOk = !!(deps.garageDesk && deps.garageDesk.visible());
     const li = (r) => `<li class="flow-d flow-d-paid ${isHandled(r) ? '' : 'flow-d-open'}" data-id="${esc(r.id)}"><div><b>${esc(r.booking_id || 'Booking')}</b> ${chip(String(r.vehicle || 'bike').toUpperCase())} ${r.confirm_fee != null ? chip('PAID ₹' + r.confirm_fee, 'good', 'flow-paid') : ''} ${r.review ? chip('Fee needs a check', 'warn') : ''}</div>
@@ -441,7 +448,7 @@ export function createFlow(deps) {
       <div>${r.mechanic_name ? `Mechanic: <b>${esc(r.mechanic_name)}</b>${r.visit_stage ? ' · ' + esc(STAGE[r.visit_stage] || r.visit_stage) : ''}` : (r.garage_id ? '' : '<b class="flow-bad">Unassigned</b>')}</div>${garageRow(r)}${seenRow(seen && seen[r.id])}${tellBlock(r, tell)}
       <div class="flow-row">${gdOk ? `<button class="flow-btn ${isHandled(r) ? '' : 'flow-primary'}" type="button" data-dispatch="garage">${isHandled(r) ? 'Reassign' : 'Assign'}</button>` : ''}<button class="flow-btn flow-ghost" type="button" data-dispatch="open">Open</button></div></li>`;
     const head = (t, n, cls) => `<h3 class="flow-dhead ${cls}">${t} <span class="flow-dcount">${n}</span></h3>`;
-    return `${un.length ? head('Paid, needs a garage or partner', un.length, 'flow-dhead-paid') + `<ul class="flow-dispatch">${un.map(li).join('')}</ul>` : ''}${on.length ? (un.length ? head('Assigned', on.length, '') : '') + `<ul class="flow-dispatch">${on.map(li).join('')}</ul>` : ''}`;
+    return `${filters}${un.length ? head('Paid, needs a garage or partner', un.length, 'flow-dhead-paid') + `<ul class="flow-dispatch">${un.map(li).join('')}</ul>` : ''}${on.length ? (un.length ? head('Assigned', on.length, '') : '') + `<ul class="flow-dispatch">${on.map(li).join('')}</ul>` : ''}`;
   }
   /* ----- Issues: what customers reported, open first, with who resolved the others ----- */
   function issuesHtml(rows) {
@@ -462,6 +469,7 @@ export function createFlow(deps) {
   }
   function bindDispatch(root, getRows, getTell, redraw) {
     root.addEventListener('click', async (e) => {
+      const df = e.target.closest('[data-dfilter]'); if (df) { dFilter = df.dataset.dfilter; return redraw(); }
       const b = e.target.closest('[data-dispatch]'); if (!b) return; const id = b.closest('[data-id]').dataset.id, row = getRows().find((x) => x.id === id); if (!row) return;
       try { if (b.dataset.dispatch === 'open' && deps.openLead) return deps.openLead(id); if (b.dataset.dispatch === 'garage') { if (!deps.garageDesk || !deps.garageDesk.visible()) return; await actions.garageAssign({ id, booking_id: row.booking_id, area: row.area }, null, { dataset: { ...(row.garage_id ? { move: row.garage_id } : {}), ...(isHandled(row) ? { re: '1' } : {}) } }); return; } if (b.dataset.dispatch === 'tell') { await tellMechanic(row, getTell && getTell()); if (redraw) redraw(); return; } } catch (x) { toast(cleanErr(x), true); }
     });
