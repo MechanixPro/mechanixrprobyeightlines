@@ -72,3 +72,12 @@ test('the Paid badge also says what is still due when the invoice total is known
   assert.equal(paidBadge({ confirm_fee: 69, confirm_paid_at: 'x', paid_amount: 1299, invoice_total: 1299 }).text, 'Paid ₹1,299');
   assert.match(src('crm/crm.js'), /S\.detail\.lead\.paid_amount = Number\(S\.money\.paid\)/);
 });
+
+test('the Done booking sends the payment link to the mechanic or garage for the company share, and to the customer only when the company must collect', () => {
+  const a = src('admin/admin.js');
+  assert.match(a, /data-act="mechPayLink" data-amt="\$\{Math\.round\(owes \* 100\) \/ 100\}"/);
+  assert.match(a, /const ask = !owes && l\.status === 'completed' && left > 0\.5/);
+  assert.match(a, /There is no payment link for garages yet/);
+  const f = src('supabase/functions/mechanic-pay-link/index.ts');
+  assert.match(f, /createCollectLink/); assert.doesNotMatch(f, /createPaymentLink\(/);   // the collect gateway, where the remittance is recorded
+});

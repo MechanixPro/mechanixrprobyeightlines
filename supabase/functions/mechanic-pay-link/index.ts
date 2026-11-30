@@ -3,7 +3,7 @@
 // When the mechanic pays, razorpay-webhook records it in the ledger as a remittance for that mechanic and booking.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { adminDb, env, json, corsHeaders } from '../_shared/util.ts';
-import { createPaymentLink } from '../_shared/gateway.ts';
+import { createCollectLink, collectReady } from '../_shared/gateway.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });
@@ -25,7 +25,9 @@ Deno.serve(async (req) => {
   if (!mech) return json(req, { error: 'Mechanic not found' }, 404);
 
   try {
-    const link = await createPaymentLink({ amount, ref: lead.ref, leadId: lead.id, name: mech.name, phone: String(mech.phone ?? '').replace(/\D/g, '').slice(-10), description: `Company share for ${lead.booking_id ? 'booking ' + lead.booking_id : 'a job'}`, notes: { purpose: 'remittance', mechanic_id: mech.id } });
+    // The mechanic's share is paid on the collect gateway (Razorpay until Cashfree Payment Links is approved): razorpay-webhook records the remittance. The website checkout gateway has no remittance handler.
+    if (!collectReady()) return json(req, { error: 'Payment links are not set up yet' }, 503);
+    const link = await createCollectLink({ amount, ref: lead.ref, leadId: lead.id, name: mech.name, phone: String(mech.phone ?? '').replace(/\D/g, '').slice(-10), description: `Company share for ${lead.booking_id ? 'booking ' + lead.booking_id : 'a job'}`, notes: { purpose: 'remittance', mechanic_id: mech.id } });
     await db.from('audit_log').insert({ actor: user.id, action: 'mechanic_pay_link_created', details: { lead: lead.ref, mechanic: mech.name, amount } });
     return json(req, { ok: true, url: link.url, mechanic: mech.name, phone: mech.phone ?? null });
   } catch (e) {

@@ -761,8 +761,11 @@ function doneActions(l) {
     const url = pName && pPhone ? tellUrl(pPhone, partnerDetailsMessage({ name: pName, bookingId: l.booking_id, service: svc, bike, area: l.area, date: l.preferred_date, total, paid: got, left })) : null;
     const partner = url ? `<a class="btn btn-wa btn-sm" target="_blank" rel="noopener" data-share="partner" href="${esc(url)}">Share details with ${esc(String(pName).split(' ')[0])}</a>`
       : `<button class="btn btn-ghost btn-sm" type="button" data-act="needPartner">Share details with mechanic or garage</button>`;
-    const ask = l.status === 'completed' && left > 0.5 ? `<button class="btn btn-primary btn-sm" type="button" data-act="askPay" data-left="${Math.ceil(left)}">Ask for payment, ${rupee(Math.ceil(left))}</button>` : '';
-    return partner + ask;
+    // Money to collect: when the mechanic or garage took the customer's money at the door, they owe the company its share, so the link goes to THEM. When the company must collect from the customer, the link goes to the customer.
+    const owes = a && l.status === 'completed' && a.remitDue > 0.005 && pName ? a.remitDue : 0;
+    const collect = owes ? `<button class="btn btn-primary btn-sm" type="button" data-act="mechPayLink" data-amt="${Math.round(owes * 100) / 100}" data-id="${l.id}">Collect share from ${esc(String(pName).split(' ')[0])}, ${rupee(Math.ceil(owes))}</button>` : '';
+    const ask = !owes && l.status === 'completed' && left > 0.5 ? `<button class="btn btn-primary btn-sm" type="button" data-act="askPay" data-left="${Math.ceil(left)}">Ask the customer to pay, ${rupee(Math.ceil(left))}</button>` : '';
+    return partner + collect + ask;
   } catch (e) { console.error('doneActions', e); return ''; }
 }
 // Share the booking details or the payment link with the CUSTOMER on WhatsApp (wa.me, nothing is sent from here). Neither message carries a phone or street address.
@@ -1596,7 +1599,14 @@ const ACT = {
   },
   async mechPayLink(btn) {
     const l = S.leads.find((x) => x.id === btn.dataset.id); if (!l) return;
-    const m = S.mechanics.find((x) => x.id === l.mechanic_id); if (!m || !m.phone) return toast('Assign a mechanic with a phone number first');
+    let m = S.mechanics.find((x) => x.id === l.mechanic_id);
+    if (!m && l.garage_id) {   // a garage job: there is no payment link for garages yet (the ledger records mechanics), so the message asks the garage to pay the company share
+      if (!l.garage_mobile) return toast('No phone number is saved for the garage');
+      const amtG = Math.round(Number(btn.dataset.amt || 0) * 100) / 100, g = String(l.garage_name || 'there').split(' ')[0];
+      window.open(waLink(l.garage_mobile, `Hi ${g}, ${bkg(l)} is complete. The customer paid you at the garage, so the company share of ${rupee2(amtG)} is due to Mechanix Pro. Please pay it and reply with the payment reference.`), '_blank', 'noopener');
+      return toast('WhatsApp is open with the message. There is no payment link for garages yet, so the garage pays and replies with the reference.');
+    }
+    if (!m || !m.phone) return toast('Assign a mechanic with a phone number first');
     const amt = Math.round(Number(btn.dataset.amt || 0) * 100) / 100; let url = '';
     if (amt >= 1) {
       btn.disabled = true; const old = btn.textContent; btn.textContent = 'Making link…';
