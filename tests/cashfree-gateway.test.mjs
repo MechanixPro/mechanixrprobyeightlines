@@ -293,3 +293,25 @@ test('garage and technician Collect payment stay on Razorpay unless COLLECT_GATE
     assert.equal(g.collectGateway(), 'razorpay');
   } finally { for (const [k, v] of [['COLLECT_GATEWAY', keep.c], ['PAYMENT_GATEWAY', keep.p]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 });
+
+test('a garage pays the company share through a Cashfree link: the link carries the garage, and the payment becomes a remittance for that garage and nothing else', async () => {
+  setEnv({ CASHFREE_APP_ID: 'A', CASHFREE_SECRET_KEY: SECRET });
+  const sent = [];
+  globalThis.fetch = async (url, init) => { const body = JSON.parse(init.body); sent.push(body); return new Response(JSON.stringify({ link_id: body.link_id, link_url: 'https://payments.cashfree.com/links/garage1', link_status: 'ACTIVE' }), { status: 200 }); };
+  const link = await cf.createCashfreeLink({ amount: 4974.95, ref: 'MP-ABC123', leadId: 'lead-1', name: 'SSK Bike Point', phone: '9876543210', description: 'Company share for booking MP-26-27-0152', notes: { purpose: 'remittance', garage_id: 'garage-1' } });
+  assert.equal(link.url, 'https://payments.cashfree.com/links/garage1');
+  assert.equal(sent[0].link_amount, 4974.95); assert.equal(sent[0].link_notes.purpose, 'remittance'); assert.equal(sent[0].link_notes.garage_id, 'garage-1'); assert.equal(sent[0].link_notes.lead_id, 'lead-1');
+  const LID = link.id, CFO = 'CFPay_garage_1';
+  globalThis.fetch = async (url) => { const u = String(url);
+    if (u.endsWith('/orders/' + CFO + '/payments')) return new Response(JSON.stringify([{ cf_payment_id: 9001, payment_status: 'SUCCESS', payment_amount: 4974.95, payment_currency: 'INR' }]), { status: 200 });
+    if (u.endsWith('/orders/' + CFO)) return new Response(JSON.stringify({ order_id: CFO, order_amount: 4974.95, order_currency: 'INR', order_tags: { cf_link_id: '88', link_id: LID } }), { status: 200 });
+    if (u.endsWith('/links/' + LID)) return new Response(JSON.stringify({ link_id: LID, link_amount: 4974.95, link_notes: sent[0].link_notes }), { status: 200 });
+    throw new Error('unexpected ' + u); };
+  const db = fakeDb(), d = deps();
+  const r = await settleCashfreeOrder(db, CFO, 'webhook', d);
+  assert.equal(r.kind, 'paid'); assert.equal(r.purpose, 'remittance');
+  assert.equal(db.t.ledger.length, 1); const row = db.t.ledger[0];
+  assert.equal(row.entry_type, 'remittance'); assert.equal(row.garage_id, 'garage-1'); assert.equal(row.mechanic_id, null); assert.equal(row.amount, 4974.95); assert.equal(row.lead_id, 'lead-1');
+  assert.equal(db.t.leads['lead-1'].status, 'payment_sent', 'the booking itself is untouched'); assert.equal(d.log.msgs, 0, 'no customer message');
+  assert.equal((await settleCashfreeOrder(db, CFO, 'webhook', d)).effect.already, true); assert.equal(db.t.ledger.length, 1, 'a repeat delivery records nothing new');
+});
