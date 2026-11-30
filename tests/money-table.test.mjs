@@ -6,7 +6,7 @@ import { rupeeText, moneyCell, moneyWhole, shareCompact, orderChips, chipView, c
 const oldRupee2 = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); };
 const strip = (h) => String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&');
 
-const A = (o = {}) => ({ lead_id: 'l', number: 'MP-26-27-0106', issuedAt: '2026-10-05T05:00:00Z', customer: 'Asha', phone: '9000000001', mechanicName: 'Ravi', mechanicPct: 75, companyPct: 25, total: 1180, byChannel: { company_manual: 500, company_portal: 0, mechanic: 180.5 }, outstanding: 499.5, remitDue: 0, payoutDue: 135.25, statusLabels: ['Partially Paid', 'Mechanic Payout Due', 'Customer Due'], ...o });
+const A = (o = {}) => ({ lead_id: 'l', number: 'MP-26-27-0106', issuedAt: '2026-10-05T05:00:00Z', customer: 'Asha', phone: '9000000001', mechanicName: 'Ravi', mechanicPct: 75, companyPct: 25, total: 1180, byChannel: { company_manual: 500, company_portal: 0, mechanic: 180.5 }, outstanding: 499.5, remitDue: 0, payoutDue: 135.25, statusLabels: ['Partially Paid', 'Partner Payout Due', 'Customer Due'], ...o });
 const FIX = [A(), A({ lead_id: 'm', mechanicName: null, total: 0, byChannel: { company_manual: 0, company_portal: 0, mechanic: 0 }, outstanding: 0, payoutDue: 0, statusLabels: ['Fully Paid'] }), A({ lead_id: 'n', total: 99999.999, outstanding: 0.004, remitDue: 12345678.9 })];
 
 test('rupeeText matches the old rupee2 except zero is a dash', () => {
@@ -20,7 +20,7 @@ test('moneyCell marks zero as muted dash and escapes nothing odd', () => {
   assert.equal(moneyCell(1234), '₹1,234');
 });
 test('shareCompact is 75 / 25 with a tooltip, and a dash with no mechanic or odd data', () => {
-  assert.deepEqual(shareCompact(A()), { text: '75 / 25', title: 'Mechanic 75%, company 25%', pct: 75 });
+  assert.deepEqual(shareCompact(A()), { text: '75 / 25', title: 'Partner 75%, company 25%', pct: 75 });
   assert.equal(shareCompact(A({ mechanicName: null })).text, '–');
   assert.equal(shareCompact(A({ mechanicPct: null, companyPct: undefined })).text, '–');
   assert.equal(shareCompact(A({ mechanicPct: 'x' })).text, '–');
@@ -28,14 +28,14 @@ test('shareCompact is 75 / 25 with a tooltip, and a dash with no mechanic or odd
   assert.equal(shareCompact(A({ mechanicPct: 140, companyPct: -40 })).pct, 100);
 });
 test('chips are ordered by urgency, customer due first, and at most two show', () => {
-  assert.deepEqual(orderChips(['Partially Paid', 'Mechanic Payout Due', 'Customer Due']), ['Customer Due', 'Mechanic Payout Due', 'Partially Paid']);
+  assert.deepEqual(orderChips(['Partially Paid', 'Partner Payout Due', 'Customer Due']), ['Customer Due', 'Partner Payout Due', 'Partially Paid']);
   assert.deepEqual(orderChips(['Settled', 'Zzz', 'Fully Paid', 'Aaa']), ['Fully Paid', 'Settled', 'Zzz', 'Aaa']);
   assert.deepEqual(orderChips(null), []); assert.deepEqual(orderChips([null, '', undefined, 'Unpaid']), ['Unpaid']);
-  const v = chipView(['Partially Paid', 'Mechanic Payout Due', 'Customer Due']);
+  const v = chipView(['Partially Paid', 'Partner Payout Due', 'Customer Due']);
   assert.deepEqual(v.shown, ['Customer Due']); assert.equal(v.more, 2); assert.equal(v.all.length, 3);
   assert.equal(chipView(['Unpaid', 'Customer Due']).more, 0);
-  const h = chipsHtml(['Partially Paid', 'Mechanic Payout Due', 'Customer Due']);
-  assert.ok(h.indexOf('Customer Due') < h.indexOf('+2')); assert.match(h, /title="Customer Due, Mechanic Payout Due, Partially Paid"/);
+  const h = chipsHtml(['Partially Paid', 'Partner Payout Due', 'Customer Due']);
+  assert.ok(h.indexOf('Customer Due') < h.indexOf('+2')); assert.match(h, /title="Customer Due, Partner Payout Due, Partially Paid"/);
   assert.match(chipsHtml([]), /mt-zero/);
 });
 test('totals row sums the visible rows and survives nulls', () => {

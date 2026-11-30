@@ -26,7 +26,9 @@ export function sourceName(key) {
 /** The booking ID a customer sees, or '' for a lead that is not confirmed yet. The private ref (L-...) is never shown. */
 export const bookingLabel = (l) => String((l && l.booking_id) || '').trim();
 /** Where an ID would go on a screen or message: the booking ID, or a neutral word (default Lead) until the booking is confirmed. */
-export const idOr = (l, word = 'Lead') => bookingLabel(l) || word;
+/** The lead number as people see it: L-0001, L-0002 in the order leads arrived. */
+export const leadNo = (l) => (l && l.lead_no ? 'L-' + String(l.lead_no).padStart(4, '0') : '');
+export const idOr = (l, word = 'Lead') => bookingLabel(l) || leadNo(l) || word;
 /** Vehicle tag on a lead: BIKE, CAR or PARTS. A missing or unknown value is bike (the database default). */
 export const VEHICLES = ['bike', 'car', 'parts'];
 export const VEHICLE_LABEL = { bike: 'BIKE', car: 'CAR', parts: 'PARTS' };

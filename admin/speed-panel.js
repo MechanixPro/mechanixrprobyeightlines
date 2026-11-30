@@ -11,7 +11,7 @@ export function inPeriod(leads, days, now = Date.now()) {
   return (Array.isArray(leads) ? leads : []).filter((l) => l && Number.isFinite(new Date(l.created_at).getTime()) && new Date(l.created_at).getTime() >= from);
 }
 
-export function speedPanelHtml(leads, { names = {}, days = 30, now = Date.now(), bookingRef = (l) => l.booking_id || l.ref || 'Lead' } = {}) {
+export function speedPanelHtml(leads, { names = {}, days = 30, now = Date.now(), bookingRef = (l) => l.booking_id || (l.lead_no ? 'L-' + String(l.lead_no).padStart(4, '0') : l.ref) || 'Lead' } = {}) {
   const scoped = inPeriod(leads, days, now);
   const all = speedStats(scoped), people = speedByPerson(scoped, names), wait = longestWaiting(scoped, now, 5);
   const pct = (v) => (v == null ? 'n/a' : v + '%');

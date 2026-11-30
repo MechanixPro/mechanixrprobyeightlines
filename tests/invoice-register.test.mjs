@@ -80,12 +80,12 @@ test('totals add up what is on screen, per mechanic and per GST rate', () => {
   assert.equal(ravi.count, 2); assert.equal(ravi.withGst.count, 1); assert.equal(ravi.withoutGst.count, 1);
   assert.equal(ravi.withGst.cut, 400); assert.equal(ravi.withoutGst.cut, 400); assert.equal(ravi.cut, 800); assert.equal(ravi.withGst.gst, 180);
   const g = gstSummary(rows); assert.equal(g.find((r) => r.rate === 18).count, 2); assert.equal(g.find((r) => r.rate === 0).taxable, 1000); assert.equal(g.find((r) => r.rate === 5).cgst, 25);
-  assert.ok(m.some((r) => r.name === 'No mechanic'));
+  assert.ok(m.some((r) => r.name === 'No partner'));
 });
 test('the CSV for the accountant has one line per invoice with GST, cut and company share, and quotes awkward text safely', () => {
   const csv = registerCsv(rows.map((r) => ({ ...r, customer_name: 'A, "B"' })));
   const lines = csv.split('\n'); assert.equal(lines.length, 5);
-  for (const h of ['Invoice', 'GST', 'GST rate', 'Taxable', 'CGST', 'SGST', 'Total', 'Mechanic', 'Mechanic %', 'Mechanic cut', 'Company share']) assert.ok(lines[0].includes(h), h);
+  for (const h of ['Invoice', 'GST', 'GST rate', 'Taxable', 'CGST', 'SGST', 'Total', 'Partner', 'Partner %', 'Partner cut', 'Company share']) assert.ok(lines[0].includes(h), h);
   assert.ok(lines[1].includes('"A, ""B"""')); assert.ok(lines.some((l) => l.includes('No GST')));
   assert.doesNotMatch(registerCsv([{ ...rows[0], customer_name: '=cmd|x' }]), /,=cmd/); // spreadsheet formulas are neutralised
 });
@@ -97,7 +97,7 @@ test('the database has an invoices table that admins can read and add to but nob
 });
 test('the admin has an Invoices tab, saves a copy when printing or emailing, and shows the mechanic cut on the invoice screen', () => {
   const a = read('admin/admin.js'), h = read('admin/index.html');
-  assert.match(h, /data-tab="invoices"/); assert.match(a, /invoices,/); assert.match(a, /from\('invoices'\)\.insert/); assert.match(a, /Mechanic cut/);
+  assert.match(h, /data-tab="invoices"/); assert.match(a, /invoices,/); assert.match(a, /from\('invoices'\)\.insert/); assert.match(a, /Partner cut/);
   assert.match(a, /data-act="invRegisterCsv"/); assert.match(a, /data-act="backfillInvoices"/);
 });
 

@@ -46,12 +46,13 @@ export function filterRegister(rows, f = {}) {
     if (f.gst === 'with' && !r.has_gst) return false;
     if (f.gst === 'without' && r.has_gst) return false;
     if (f.rate !== undefined && f.rate !== '' && Number(f.rate) !== Number(r.gst_rate)) return false;
-    if (f.mechanic === 'none' && r.mechanic_id) return false;
-    if (f.mechanic && f.mechanic !== 'none' && r.mechanic_id !== f.mechanic) return false;
+    const pid = r.partner_id || r.mechanic_id;   // the mechanic, or the garage on a garage job
+    if (f.mechanic === 'none' && pid) return false;
+    if (f.mechanic && f.mechanic !== 'none' && pid !== f.mechanic) return false;
     const d = istDay(r.issued_at);
     if (f.from && d < f.from) return false;
     if (f.to && d > f.to) return false;
-    if (q && ![r.number, r.old_number, r.ref, r.customer_name, r.customer_company, r.customer_gstin, r.mechanic_name].some((v) => String(v ?? '').toLowerCase().includes(q))) return false;
+    if (q && ![r.number, r.old_number, r.ref, r.customer_name, r.customer_company, r.customer_gstin, r.partner_name, r.mechanic_name].some((v) => String(v ?? '').toLowerCase().includes(q))) return false;
     return true;
   });
 }
@@ -64,8 +65,8 @@ export function registerTotals(rows) {
 export function byMechanic(rows) {
   const groups = new Map();
   for (const r of rows) {
-    const key = r.mechanic_id || 'none';
-    const g = groups.get(key) || { id: key, name: r.mechanic_id ? (r.mechanic_name || 'Mechanic') : 'No mechanic', rows: [] };
+    const pid = r.partner_id || r.mechanic_id, key = pid || 'none';
+    const g = groups.get(key) || { id: key, name: pid ? (r.partner_name || r.mechanic_name || 'Partner') : 'No partner', rows: [] };
     g.rows.push(r); groups.set(key, g);
   }
   const part = (rs) => ({ count: rs.length, total: sum(rs, 'total'), taxable: sum(rs, 'taxable'), gst: r2(sum(rs, 'cgst') + sum(rs, 'sgst')), cut: sum(rs, 'mechanic_cut'), company: sum(rs, 'company_share') });
@@ -83,7 +84,7 @@ export function gstSummary(rows) {
   }).filter((r) => r.count);
 }
 
-const HEAD = ['Invoice', 'Revision', 'Date', 'Booking', 'Customer', 'Company', 'GSTIN', 'GST', 'GST rate', 'Taxable', 'CGST', 'SGST', 'Total', 'Paid', 'Balance', 'Mechanic', 'Mechanic %', 'Mechanic cut', 'Company share', 'Payable now', 'Saved by'];
+const HEAD = ['Invoice', 'Revision', 'Date', 'Booking', 'Customer', 'Company', 'GSTIN', 'GST', 'GST rate', 'Taxable', 'CGST', 'SGST', 'Total', 'Paid', 'Balance', 'Partner', 'Partner %', 'Partner cut', 'Company share', 'Payable now', 'Saved by'];
 export function registerCsv(rows) {
   const cell = (v) => {
     let t = String(v ?? '');
@@ -91,7 +92,7 @@ export function registerCsv(rows) {
     return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   };
   const lines = rows.map((r) => [r.number, r.revision, istDay(r.issued_at), r.ref, r.customer_name, r.customer_company || '', r.customer_gstin || '', r.has_gst ? 'GST' : 'No GST', r.gst_rate + '%', r.taxable, r.cgst, r.sgst, r.total, r.paid, r.balance,
-    r.mechanic_name || '', r.mechanic_rate, r.mechanic_cut, r.company_share, r.payable_now, r.via].map(cell).join(','));
+    r.partner_name || r.mechanic_name || '', r.mechanic_rate, r.mechanic_cut, r.company_share, r.payable_now, r.via].map(cell).join(','));
   return [HEAD.join(','), ...lines].join('\n');
 }
 

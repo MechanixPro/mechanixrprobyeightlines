@@ -16,14 +16,14 @@ export const moneyWhole = (n) => (Math.round(Number(n) || 0) ? esc(rupeeText(n, 
 
 // '75 / 25' (mechanic / company). Nothing when there is no mechanic or the percentages are missing.
 export function shareCompact(a) {
-  if (!a || !a.mechanicName) return { text: '–', title: 'No mechanic on this job', pct: null };
+  if (!a || !a.mechanicName) return { text: '–', title: 'No partner on this job', pct: null };
   const m = Number(a.mechanicPct), c = Number(a.companyPct);
   if (!Number.isFinite(m) || !Number.isFinite(c)) return { text: '–', title: 'Split not set', pct: null };
-  return { text: `${m} / ${c}`, title: `Mechanic ${m}%, company ${c}%`, pct: Math.max(0, Math.min(100, m)) };
+  return { text: `${m} / ${c}`, title: `Partner ${m}%, company ${c}%`, pct: Math.max(0, Math.min(100, m)) };
 }
 
 // Most urgent first. Unknown labels go after the known ones, in their given order.
-export const STATUS_ORDER = ['Customer Due', 'Overdue', 'Mechanic Remittance Due', 'Mechanic Payout Due', 'Partially Paid', 'Unpaid', 'Fully Paid', 'Settled'];
+export const STATUS_ORDER = ['Customer Due', 'Overdue', 'Partner Remittance Due', 'Partner Payout Due', 'Partially Paid', 'Unpaid', 'Fully Paid', 'Settled'];
 export function orderChips(labels) {
   const list = (Array.isArray(labels) ? labels : []).filter((x) => x != null && x !== '').map(String);
   const rank = (x) => { const i = STATUS_ORDER.indexOf(x); return i < 0 ? STATUS_ORDER.length : i; };
@@ -35,7 +35,7 @@ export function chipView(labels, max = 2) {
   if (all.length <= max) return { shown: all, more: 0, all };
   return { shown: all.slice(0, max - 1), more: all.length - (max - 1), all };
 }
-const CHIP_CLS = (t) => (['Fully Paid', 'Settled'].includes(t) ? 'paid' : ['Customer Due', 'Overdue', 'Mechanic Remittance Due'].includes(t) ? 'lost' : '');
+const CHIP_CLS = (t) => (['Fully Paid', 'Settled'].includes(t) ? 'paid' : ['Customer Due', 'Overdue', 'Partner Remittance Due'].includes(t) ? 'lost' : '');
 export function chipsHtml(labels, max = 2) {
   const v = chipView(labels, max);
   if (!v.all.length) return '<span class="mt-zero">–</span>';

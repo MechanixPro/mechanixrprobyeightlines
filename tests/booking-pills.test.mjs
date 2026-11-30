@@ -99,3 +99,20 @@ test('a cancelled booking shows in red in the Bookings list and never counts as 
   const { paidInfo } = await import('../admin/board.js');
   assert.equal(paidInfo({ status: 'cancelled', confirm_fee: 49, confirm_paid_at: 'x', paid_amount: 49 }).needsMechanic, false);
 });
+
+test('Money tab: leads are numbered L-0001 in order, invoices can be found by custom dates and by partner, and Mechanic reads Partner', async () => {
+  const fs = await import('node:fs');
+  const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const m = read('supabase/migrations/20270163000000_lead_numbers.sql');
+  assert.match(m, /row_number\(\) over \(order by created_at, id\)/); assert.match(m, /alter column lead_no set default nextval/); assert.match(m, /create unique index if not exists leads_lead_no_uq/);
+  assert.match(m, /'lead_no', \(select x\.lead_no from public\.leads x where x\.id = s\.id\)/);
+  const a = read('admin/admin.js');
+  assert.match(a, /const leadNo = \(l\) => \(l && l\.lead_no \? 'L-' \+ String\(l\.lead_no\)\.padStart\(4, '0'\) : 'Lead'\)/);
+  assert.match(a, /\['custom', 'Pick dates'\]/); assert.match(a, /id="if-from"/); assert.match(a, /if \(k === 'custom'\)/); assert.match(a, /\['fy', 'This financial year'\]/);
+  assert.match(a, /function partnerOptions/); assert.match(a, /function withPartner/); assert.match(a, /'All partners'/); assert.doesNotMatch(a, /'All mechanics'/);
+  assert.match(read('admin/invoice-register.js'), /const pid = r\.partner_id \|\| r\.mechanic_id/);
+  assert.match(read('admin/speed-panel.js'), /'L-' \+ String\(l\.lead_no\)\.padStart\(4, '0'\)/);
+  assert.match(read('crm/funnel.js'), /x\.lead_no \? 'L-' \+ String\(x\.lead_no\)\.padStart\(4, '0'\)/); assert.equal(read('crm/funnel.js'), read('admin/funnel.js'));
+  const { idOr, leadNo } = await import('../crm/crm-rules.js');
+  assert.equal(leadNo({ lead_no: 7 }), 'L-0007'); assert.equal(idOr({ lead_no: 12 }), 'L-0012'); assert.equal(idOr({ booking_id: 'MP-26-27-0001', lead_no: 12 }), 'MP-26-27-0001'); assert.equal(idOr({ ref: 'L-ABC234' }), 'Lead');
+});

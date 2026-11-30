@@ -39,8 +39,8 @@ export function normalizeFunnel(data) {
     stages: STAGES.map(([key, label]) => { const s = by.get(key) || {}; return { key, label, n: Math.max(0, Math.round(num(s.n))), medianHours: s.median_hours == null ? null : num(s.median_hours, null) }; }),
     lost: list(d.lost).map((x) => ({ reason: String(x.reason || 'No reason recorded'), n: Math.max(0, Math.round(num(x.n))) })),
     quoteOutcomes: { sent: num(qo.sent), approved: num(qo.approved), declined: num(qo.declined), changes: num(qo.changes), expired: num(qo.expired) },
-    overdueClaim: list(d.overdue_claim).map((x) => ({ id: x.id || null, ref: String(x.ref || ''), vehicle: String(x.vehicle || 'bike'), ageMin: num(x.age_min, null) })),
-    overdueQuote: list(d.overdue_quote).map((x) => ({ id: x.id || null, ref: String(x.ref || ''), vehicle: String(x.vehicle || 'bike'), ageHours: num(x.age_hours, null) })),
+    overdueClaim: list(d.overdue_claim).map((x) => ({ id: x.id || null, ref: x.lead_no ? 'L-' + String(x.lead_no).padStart(4, '0') : String(x.ref || ''), vehicle: String(x.vehicle || 'bike'), ageMin: num(x.age_min, null) })),
+    overdueQuote: list(d.overdue_quote).map((x) => ({ id: x.id || null, ref: x.lead_no ? 'L-' + String(x.lead_no).padStart(4, '0') : String(x.ref || ''), vehicle: String(x.vehicle || 'bike'), ageHours: num(x.age_hours, null) })),
     invoicedTotal: d.invoiced_total == null ? null : num(d.invoiced_total, null),
   };
 }

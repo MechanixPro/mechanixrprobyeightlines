@@ -1,5 +1,5 @@
 import { rpc, esc, head, chips, empty, tag, vehicleTag, stepper, STAGE } from '../ui.js';
-import { vehicleOf, VEHICLE_LABEL } from '../crm-rules.js';
+import { vehicleOf, VEHICLE_LABEL, leadNo } from '../crm-rules.js';
 
 const st = { filter: 'all', q: '', vehicle: '' };
 const BOOKED = ['paid', 'scheduled', 'completed'];
@@ -18,7 +18,7 @@ export async function render(root, ctx) {
   const card = (n, label, hint) => `<div class="wl-stat"><b>${n}</b><span>${esc(label)}</span>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`;
   const line = (r) => {
     return `<tr class="row-open wl-row" data-id="${r.id}">
-      <td class="wl-ref" data-label="Reference">${r.booking_id ? `<b>${esc(r.booking_id)}</b>` : '<span class="muted">Enquiry</span>'}</td>
+      <td class="wl-ref" data-label="Reference">${r.booking_id ? `<b>${esc(r.booking_id)}</b>` : `<span class="muted">${esc(leadNo(r) || 'Enquiry')}</span>`}</td>
       <td data-label="Customer"><b>${esc(r.name)}</b>${vehicleTag(vehicleOf(r))}<small class="wl-sub">${esc(r.phone)}</small></td>
       <td data-label="Service">${esc(r.service || '—')}<small class="wl-sub">${esc([r.area, r.when].filter(Boolean).join(' · '))}</small></td>
       <td data-label="Stage">${tag(STAGE[r.status] || r.status, TONE[r.status] || '')}${stepper(r, true)}</td>

@@ -25,7 +25,7 @@ test('METHOD A, company collects manually in full: customer clear, company owes 
   const a = acct(inv(), [pay(1180, 'company_manual', { method: 'cash' })]);
   assert.equal(a.collected, 1180); assert.equal(a.byChannel.company_manual, 1180); assert.equal(a.outstanding, 0);
   assert.equal(a.payoutObligation, 400); assert.equal(a.remitObligation, 0); assert.equal(a.inHand, 0);
-  assert.deepEqual(a.statusLabels, ['Fully Paid', 'Mechanic Payout Due']);
+  assert.deepEqual(a.statusLabels, ['Fully Paid', 'Partner Payout Due']);
 });
 test('METHOD B, portal payment: gateway fee is recorded but does not change what the customer owes', () => {
   const a = acct(inv(), [pay(1180, 'company_portal', { method: 'portal', gateway_txn_id: 'pay_X1', gateway_fee: 27.82, gateway_status: 'captured', settlement_status: 'pending' })]);
@@ -36,7 +36,7 @@ test('METHOD C, mechanic collects in full: he keeps his earnings and must remit 
   assert.equal(a.byChannel.mechanic, 1180); assert.equal(a.outstanding, 0);
   assert.equal(a.inHand, 400); assert.equal(a.remitObligation, 780); assert.equal(a.payoutObligation, 0);
   near(a.remitObligation, a.companyShareTotal + a.gst, 'remit = company share + GST');
-  assert.deepEqual(a.statusLabels, ['Fully Paid', 'Mechanic Remittance Due']);
+  assert.deepEqual(a.statusLabels, ['Fully Paid', 'Partner Remittance Due']);
 });
 test('METHOD C partial: half paid to the mechanic means half the earnings in hand and half the remittance, and the customer still owes half', () => {
   const a = acct(inv(), [pay(590, 'mechanic')]);
@@ -142,7 +142,7 @@ test('GARAGE job collected by the garage: it keeps its earnings, remits the rest
   const a = jobAccount({ invoice: g, entries: [pay(1180, 'mechanic', { mechanic_id: null })], now: NOW });
   assert.equal(a.partnerKind, 'garage'); assert.equal(a.mechanicId, null); assert.equal(a.mechanicName, 'Sri Garage');
   assert.equal(a.earningsTotal, 400); assert.equal(a.inHand, 400); assert.equal(a.remitObligation, 780); assert.equal(a.payoutObligation, 0);
-  assert.equal(a.byChannel.mechanic, 1180); assert.deepEqual(a.statusLabels, ['Fully Paid', 'Mechanic Remittance Due']);
+  assert.equal(a.byChannel.mechanic, 1180); assert.deepEqual(a.statusLabels, ['Fully Paid', 'Partner Remittance Due']);
 });
 test('GARAGE job collected by the company: company owes the garage its share', () => {
   const g = inv({ mechanic_id: null, garage_id: 'G1', garage_name: 'Sri Garage', garage_rate: 40 });

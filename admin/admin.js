@@ -55,7 +55,8 @@ const STATUSES = ['new', 'contacted', 'quoted', 'payment_sent', 'paid', 'schedul
 const LABEL = Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [k, v.label]));
 const OPTION_LABEL = { ...LABEL, scheduled: 'Visit scheduled' };
 // A lead has no booking ID until it is confirmed: show the ID when there is one, else the word Lead. The private ref (L-...) is never shown.
-const bid = (l) => (l && l.booking_id) || 'Lead';
+const leadNo = (l) => (l && l.lead_no ? 'L-' + String(l.lead_no).padStart(4, '0') : 'Lead');   // L-0001, L-0002 ... in the order leads arrived
+const bid = (l) => (l && l.booking_id) || leadNo(l);
 const bkg = (l) => (l && l.booking_id ? 'booking ' + l.booking_id : 'booking');
 // The step bar: Lead, Called, Quote sent, Confirmed, Scheduled, Done (worked out from the status, first contact and booking ID). Spans, because it also sits inside list buttons.
 const stepBar = (l, compact) => {
@@ -75,7 +76,7 @@ if (!C.supabaseUrl || !C.supabaseAnonKey) {
   throw new Error('Supabase not configured');
 }
 const sb = createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
-const S = { catalog: [], invNo: {}, icsel: new Set(), imode: false, isel: new Set(), me: null, tab: 'dash', lastTab: {}, invoices: [], invoicesAll: [], cb: { q: '', id: null }, ledger: [], sf: { period: 'month', mechanic: '', status: '', q: '', channel: '', gst: '', from: '', to: '' }, finJob: null, finKind: 'payment', mlOpen: null, ifl: { gst: '', rate: '', mechanic: '', period: 'month', q: '' }, leads: [], services: [], settings: {}, customers: [], bikes: [], mechanics: [], coupons: [], homeimgs: [], issues: [], pins: [], pq: '', waitlist: [], wi: '', wq: '', ifilter: 'open', selMode: false, sel: new Set(), range: '30d', df: { range: '7d', from: '', to: '', src: '', area: '', svc: '' }, cq: '', q: '', status: 'paid', fFrom: '', fTo: '', assign: 'all', open: null, openCust: null, channel: null };
+const S = { catalog: [], invNo: {}, icsel: new Set(), imode: false, isel: new Set(), me: null, tab: 'dash', lastTab: {}, invoices: [], invoicesAll: [], cb: { q: '', id: null }, ledger: [], sf: { period: 'month', mechanic: '', status: '', q: '', channel: '', gst: '', from: '', to: '' }, finJob: null, finKind: 'payment', mlOpen: null, ifl: { gst: '', rate: '', mechanic: '', period: 'month', q: '', from: '', to: '' }, leads: [], services: [], settings: {}, customers: [], bikes: [], mechanics: [], coupons: [], homeimgs: [], issues: [], pins: [], pq: '', waitlist: [], wi: '', wq: '', ifilter: 'open', selMode: false, sel: new Set(), range: '30d', df: { range: '7d', from: '', to: '', src: '', area: '', svc: '' }, cq: '', q: '', status: 'paid', fFrom: '', fTo: '', assign: 'all', open: null, openCust: null, channel: null };
 
 // A failed action that nobody caught must still tell the person, never fail silently.
 window.addEventListener('unhandledrejection', (e) => { const r = e.reason; console.error('unhandled', r); toast('That did not work: ' + String((r && r.message) || r || 'something went wrong').replace(/^Error:\s*/, '').slice(0, 140)); });
@@ -298,7 +299,7 @@ document.addEventListener('change', (e) => { const m = { 'df-range': 'range', 'd
 document.addEventListener('click', (e) => { if (e.target.id === 'df-reset') { S.df = { range: '7d', from: '', to: '', src: '', area: '', svc: '' }; render(); } });
 document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('[data-ie=name]')) { const c = catItem(e.target.value), a = e.target.closest('.ie-row').querySelector('[data-ie=amount]'); if (c && a && !a.value.trim()) a.value = c.price; } });
 document.addEventListener('change', (e) => { if (e.target.id === 'il') { const l = S.leads.find((x) => x.id === e.target.value), w = warrantyInfo(l, WARRANTY_DAYS); $('#iw').textContent = l ? (w.active ? `Warranty is active until ${w.endsOn} (${w.daysLeft} days left).` : 'No active warranty on this booking (needs a completed job within 30 days).') : ''; } if (e.target.id === 'hf') ACT.uploadHome(e.target); if (e.target.id === 'ifs') { S.ifilter = e.target.value; render(); } if (e.target.id === 'fs') { S.status = e.target.value; renderList(); } if (e.target.id === 'fv') { S.vehicle = e.target.value; renderList(); } if (e.target.id === 'fa') { S.assign = e.target.value; renderList(); } if (e.target.id === 'fd1' || e.target.id === 'fd2') { S[e.target.id === 'fd1' ? 'fFrom' : 'fTo'] = e.target.value; render(); } if (e.target.id === 'vsel') ACT.setVehicle(e.target.value); if (e.target.id === 'rr') { S.range = e.target.value; render(); } });
-document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('[data-board-garage]')) { ACT.boardGarage(e.target); return; } const m = { 'if-period': 'period', 'if-gst': 'gst', 'if-rate': 'rate', 'if-mech': 'mechanic' }[e.target.id]; if (m) { S.ifl[m] = e.target.value; render(); } });
+document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('[data-board-garage]')) { ACT.boardGarage(e.target); return; } const m = { 'if-period': 'period', 'if-gst': 'gst', 'if-rate': 'rate', 'if-mech': 'mechanic', 'if-from': 'from', 'if-to': 'to' }[e.target.id]; if (m) { S.ifl[m] = e.target.value; render(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'if-q') { S.ifl.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#if-q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
 document.addEventListener('change', (e) => { const c = e.target.closest && e.target.closest('[data-icsel]'); if (c) { if (c.checked) S.icsel.add(c.dataset.icsel); else S.icsel.delete(c.dataset.icsel); if (S.open) openLead(S.open, true); } });
 document.addEventListener('click', (e) => { const r = e.target.closest('.inv-tr, .inv-row'); if (r && e.target.closest('[data-isel]')) { const id = r.dataset.lead; if (S.isel.has(id)) S.isel.delete(id); else S.isel.add(id); render(); return; } if (r && S.tab === 'invoices') { const l = S.leads.find((x) => x.id === r.dataset.lead); if (l) { if (S.imode) { if (S.isel.has(l.id)) S.isel.delete(l.id); else S.isel.add(l.id); render(); } else openInvoice(withBike(l), { quick: true, edit: true }); } return; } if (r) openLead(r.dataset.lead); const f = e.target.closest('.fin-tr'); if (f) ACT.finOpen(f); });
@@ -605,9 +606,9 @@ function openCoupon(id) {
 /* ---------- reports ---------- */
 const RANGES = [['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'This month'], ['90d', 'Last 90 days'], ['all', 'All time']];
 function payoutTable(p) {
-  if (!p.rows.length) return '<div class="card" style="margin-top:16px"><h3>Mechanic payouts</h3><p class="muted">No completed jobs with a mechanic in this period yet.</p></div>';
-  return `<div class="card" style="margin-top:16px"><h3>Mechanic payouts</h3><p class="tiny muted" style="margin:0 0 8px">From completed jobs. Mechanic and company shares use each mechanic's percentage${basis() === 'before_gst' ? ', worked out before GST' : ''}.</p>
-  <div style="overflow-x:auto"><table class="rtable"><thead><tr><th>Mechanic</th><th>Split</th><th>Jobs</th><th>Collected</th>${p.totals.gst ? '<th>GST</th>' : ''}<th>Mechanic gets</th><th>Company keeps</th></tr></thead><tbody>
+  if (!p.rows.length) return '<div class="card" style="margin-top:16px"><h3>Partner payouts</h3><p class="muted">No completed jobs with a mechanic in this period yet.</p></div>';
+  return `<div class="card" style="margin-top:16px"><h3>Partner payouts</h3><p class="tiny muted" style="margin:0 0 8px">From completed jobs. Mechanic and company shares use each mechanic's percentage${basis() === 'before_gst' ? ', worked out before GST' : ''}.</p>
+  <div style="overflow-x:auto"><table class="rtable"><thead><tr><th>Partner</th><th>Split</th><th>Jobs</th><th>Collected</th>${p.totals.gst ? '<th>GST</th>' : ''}<th>Partner gets</th><th>Company keeps</th></tr></thead><tbody>
   ${p.rows.map((r) => `<tr><td>${esc(r.name)}</td><td><span class="splitbar" aria-hidden="true"><i style="width:${r.rate}%"></i></span> ${r.rate}/${100 - r.rate}</td><td>${r.jobs}</td><td>${rupee(r.collected)}</td>${p.totals.gst ? `<td>${rupee(r.gst)}</td>` : ''}<td>${rupee(r.mechanic)}</td><td>${rupee(r.company)}</td></tr>`).join('')}
   <tr class="tot"><td><b>Total</b></td><td></td><td><b>${p.totals.jobs}</b></td><td><b>${rupee(p.totals.collected)}</b></td>${p.totals.gst ? `<td><b>${rupee(p.totals.gst)}</b></td>` : ''}<td><b>${rupee(p.totals.mechanic)}</b></td><td><b>${rupee(p.totals.company)}</b></td></tr></tbody></table></div></div>`;
 }
@@ -2253,9 +2254,9 @@ async function openInvoice(lead, opts = {}) {
     <p class="inv-foot">${!v.gstRate ? 'No GST is charged on this invoice.' : v.basis === 'excl' ? `Amounts are before GST. GST is added at ${v.gstRate}% and shown in the totals.` : `Prices include ${v.gstRate}% GST.`} Parts are OEM or aftermarket, as labelled on the invoice, and carry a limited warranty on the terms of the part's manufacturer or supplier. Work is done by Mechanix Pro certified mechanics and every service carries a 30-day service warranty. Computer-generated invoice.</p>
     ${(() => {
       const m = S.mechanics.find((x) => x.id === lead.mechanic_id);
-      if (!m) return '<div class="inv-cut card"><b>Mechanic cut</b> <span class="tiny muted">(private, not printed)</span><p class="small muted" style="margin:6px 0 0">No mechanic is assigned to this booking, so there is no cut. Assign one in the booking above.</p></div>';
+      if (!m) return '<div class="inv-cut card"><b>Partner cut</b> <span class="tiny muted">(private, not printed)</span><p class="small muted" style="margin:6px 0 0">No mechanic is assigned to this booking, so there is no cut. Assign one in the booking above.</p></div>';
       const c = mechanicCut(v, m.payout_rate || 0, basis());
-      return `<div class="inv-cut card"><b>Mechanic cut</b> <span class="tiny muted">(private, not printed)</span>
+      return `<div class="inv-cut card"><b>Partner cut</b> <span class="tiny muted">(private, not printed)</span>
       <dl class="kv" style="margin-top:8px"><dt>${v.gstRate ? 'GST invoice, ' + v.gstRate + '%' : 'No GST on this invoice'}</dt><dd>${c.basis === 'before_gst' ? 'Cut is on the amount ' + (v.gstRate ? 'before GST' : '(there is no GST)') : 'Cut is on the whole amount'}</dd>
       <dt>Amount the cut is worked out on</dt><dd>${inr(c.base)}</dd><dt>${esc(m.name)} gets (${c.rate}%)</dt><dd><b>${inr(c.cut)}</b></dd><dt>Company keeps</dt><dd><b>${inr(c.company)}</b></dd>${v.gstRate ? `<dt>GST (goes to the government)</dt><dd>${inr(c.gst)}</dd>` : ''}
       <dt>Payable to ${esc(m.name)} now</dt><dd>${inr(c.payableNow)}</dd><dt>Still to pay later</dt><dd>${inr(c.owed)}</dd></dl></div>`;
@@ -2301,15 +2302,32 @@ function board() {
   return `<div class="view-head"><div><h1>Today board <span class="count">${total}</span></h1><p>${esc(sub)}</p></div></div>${stageBoardHtml(g, { mechanics: S.mechanics, garages: S.garagePick || [], svcName, active: S.bt, shown: S.bshown || {}, routeChip: (l) => routing.chip(l), onWayKnown: !S.boardWayFail })}`;
 }
 /* ---------- invoice register ---------- */
-const IPERIODS = [['month', 'This month'], ['last', 'Last month'], ['all', 'All time']];
-function iPeriod(k) {
+const IPERIODS = [['today', 'Today'], ['7d', 'Last 7 days'], ['month', 'This month'], ['last', 'Last month'], ['fy', 'This financial year'], ['all', 'All time'], ['custom', 'Pick dates']];
+function iPeriod(k, f = {}) {
   const ist = new Date(Date.now() + 330 * 60000), y = ist.getUTCFullYear(), m = ist.getUTCMonth(), d = (yy, mm, dd) => new Date(Date.UTC(yy, mm, dd)).toISOString().slice(0, 10);
   if (k === 'month') return { from: d(y, m, 1), to: d(y, m + 1, 0) };
   if (k === 'last') return { from: d(y, m - 1, 1), to: d(y, m, 0) };
+  const today = ist.toISOString().slice(0, 10);
+  if (k === 'today') return { from: today, to: today };
+  if (k === '7d') return { from: d(y, ist.getUTCMonth(), ist.getUTCDate() - 6), to: today };
+  if (k === 'fy') { const fy = m >= 3 ? y : y - 1; return { from: d(fy, 3, 1), to: d(fy + 1, 3, 0) }; }   // April to March
+  if (k === 'custom') return { from: f.from || undefined, to: f.to || (f.from ? f.from : undefined) };   // one date chosen = that day only
   return {};
 }
+// Mechanics and garages in one list, so a filter or a name can be either kind of partner.
+function partnerOptions(cur) {
+  const o = (id, name) => `<option value="${esc(id)}"${String(cur) === String(id) ? ' selected' : ''}>${esc(name)}</option>`;
+  const garages = (S.garageList || []).map((g) => o(g.id, g.name)).join('');
+  return `<optgroup label="Mechanics">${S.mechanics.map((m) => o(m.id, m.name)).join('')}</optgroup>${garages ? `<optgroup label="Garages">${garages}</optgroup>` : ''}`;
+}
+// A saved invoice names its mechanic; for a garage job the partner is the garage on the booking.
+function withPartner(r) {
+  if (r.mechanic_id) return { ...r, partner_id: r.mechanic_id, partner_name: r.mechanic_name };
+  const l = S.leads.find((x) => x.id === r.lead_id);
+  return l && l.garage_id ? { ...r, partner_id: l.garage_id, partner_name: l.garage_name || 'Garage' } : r;
+}
 function registerRows() {
-  const f = S.ifl; return filterRegister(S.invoices, { gst: f.gst, rate: f.rate, mechanic: f.mechanic, q: f.q, ...iPeriod(f.period) });
+  const f = S.ifl; return filterRegister(S.invoices.map(withPartner), { gst: f.gst, rate: f.rate, mechanic: f.mechanic, q: f.q, ...iPeriod(f.period, f) });
 }
 function invRegisterTable(rows, t, pill) {
   const W = moneyWhole, pick = (r) => S.isel.has(r.lead_id);
@@ -2319,14 +2337,14 @@ function invRegisterTable(rows, t, pill) {
     { k: 'date', card: 'detail', label: 'Date', w: 156, cell: (r) => esc(when(r.issued_at)) },
     { k: 'cust', label: 'Customer', w: 190, sticky: S.imode ? 0 : 1, cell: (r) => `<span class="mt-name" title="${esc(r.customer_company || r.customer_name || '')}">${esc(r.customer_company || r.customer_name || '–')}</span>${r.customer_gstin ? `<span class="mt-sub">${esc(r.customer_gstin)}</span>` : ''}` },
     { k: 'veh', card: 'detail', label: 'Vehicle', w: 130, cell: (r) => esc(r.vehicle_reg || '–') },
-    { k: 'mech', card: 'detail', label: 'Mechanic', w: 150, cell: (r) => `<span class="mt-name" title="${esc(r.mechanic_name || '')}">${esc(r.mechanic_name || 'None')}</span>` },
+    { k: 'mech', card: 'detail', label: 'Partner', w: 150, cell: (r) => `<span class="mt-name" title="${esc(r.partner_name || r.mechanic_name || '')}">${esc(r.partner_name || r.mechanic_name || 'None')}</span>` },
     { k: 'gst', card: 'detail', label: 'GST', w: 120, cell: (r) => pill(r) },
     { k: 'tx', card: 'detail', label: 'Taxable', w: 104, kind: 'num', cell: (r) => W(r.taxable) },
     { k: 'ga', card: 'detail', label: 'GST amt', w: 96, kind: 'num', cell: (r) => W(r.cgst + r.sgst) },
     { k: 'tot', label: 'Total', w: 108, kind: 'num', cell: (r) => `<b>${W(r.total)}</b>` },
     { k: 'paid', card: 'detail', label: 'Paid', w: 104, kind: 'num', cell: (r) => W(r.paid) },
     { k: 'pct', card: 'detail', label: 'Mech %', w: 80, kind: 'num', cell: (r) => (r.mechanic_name ? r.mechanic_rate + '%' : '') },
-    { k: 'cut', card: 'detail', label: 'Mechanic cut', w: 112, kind: 'num', cell: (r) => `<b>${W(r.mechanic_cut)}</b>` },
+    { k: 'cut', card: 'detail', label: 'Partner cut', w: 112, kind: 'num', cell: (r) => `<b>${W(r.mechanic_cut)}</b>` },
     { k: 'co', card: 'detail', label: 'Company', w: 104, kind: 'num', cell: (r) => W(r.company_share) },
     { k: 'pay', card: 'detail', label: 'Payable now', w: 112, kind: 'num', cell: (r) => W(r.payable_now) },
   ];
@@ -2341,7 +2359,7 @@ function invoices() {
   const cards = rows.map((r) => `<button class="row inv-row${S.isel.has(r.lead_id) ? ' picked' : ''}" data-lead="${r.lead_id}" style="border-radius:12px">${S.imode ? `<input type="checkbox" data-isel="${r.lead_id}" aria-label="Select ${esc(r.number)}"${S.isel.has(r.lead_id) ? ' checked' : ''}>` : ''}<span class="ref">${esc(r.number)}${r.vehicle_reg ? '<br><span class="meta">' + esc(r.vehicle_reg) + '</span>' : ''}</span><span>${esc(r.customer_company || r.customer_name)}<br><span class="meta">${esc(when(r.issued_at))} · ${esc(r.mechanic_name || 'No mechanic')}${r.customer_gstin ? ' · GSTIN ' + esc(r.customer_gstin) : ''}</span></span><span>${pill(r)}<br><b>${rupee(r.total)}</b><br><span class="meta">Cut ${rupee(r.mechanic_cut)}</span></span></button>`).join('');
   const table = rows.length ? invRegisterTable(rows, t, pill) : '<p class="muted">No saved invoices match. An invoice is saved each time you print it or email it from a booking.</p>';
   const W = moneyWhole, mechTable = mech.length ? tableHtml({ rowCls: '', cols: [
-    { k: 'm', label: 'Mechanic', w: 180, sticky: 1, cell: (m) => `<span class="mt-name" title="${esc(m.name || '')}">${esc(m.name || '–')}</span>` },
+    { k: 'm', label: 'Partner', w: 180, sticky: 1, cell: (m) => `<span class="mt-name" title="${esc(m.name || '')}">${esc(m.name || '–')}</span>` },
     { k: 'n', label: 'Invoices', w: 80, kind: 'num', cell: (m) => m.count },
     { k: 'wg', label: 'With GST', w: 140, kind: 'num', cell: (m) => `${m.withGst.count} · ${W(m.withGst.total)}` },
     { k: 'wgc', label: 'Cut on GST invoices', w: 130, kind: 'num', cell: (m) => W(m.withGst.cut) },
@@ -2360,16 +2378,16 @@ function invoices() {
     { k: 'g', label: 'Total GST', w: 120, kind: 'num', cell: (g) => W(g.gst) },
     { k: 't', label: 'Invoice total', w: 130, kind: 'num', cell: (g) => W(g.total) },
   ], rows: gs }) : '';
-  const basisNote = basis() === 'before_gst' ? 'The mechanic\'s cut is worked out on the amount <b>before GST</b>. On an invoice with no GST that is the whole amount, so the same percentage gives a different rupee amount.' : 'The mechanic\'s cut is worked out on the <b>whole amount including GST</b>. You can change this in Settings.';
-  return `<h1>Invoices</h1><p class="muted">Every invoice you print or email is saved here, with its GST and the mechanic's cut as they were on that day.</p>${bannerHtml(missingList().length)}
-  <div class="toolbar" style="flex-wrap:wrap;gap:8px"><select id="if-period" aria-label="Period">${IPERIODS.map(([k, n]) => opt(k, f.period, n)).join('')}</select>
+  const basisNote = basis() === 'before_gst' ? 'The partner\'s cut is worked out on the amount <b>before GST</b>. On an invoice with no GST that is the whole amount, so the same percentage gives a different rupee amount.' : 'The partner\'s cut is worked out on the <b>whole amount including GST</b>. You can change this in Settings.';
+  return `<h1>Invoices</h1><p class="muted">Every invoice you print or email is saved here, with its GST and the partner's cut (mechanic or garage) as they were on that day.</p>${bannerHtml(missingList().length)}
+  <div class="toolbar" style="flex-wrap:wrap;gap:8px"><select id="if-period" aria-label="Period">${IPERIODS.map(([k, n]) => opt(k, f.period, n)).join('')}</select>${f.period === 'custom' ? `<input type="date" id="if-from" aria-label="From date" value="${esc(f.from || '')}"><span class="tiny muted">to</span><input type="date" id="if-to" aria-label="To date" value="${esc(f.to || '')}">` : ''}
     <select id="if-gst" aria-label="GST">${opt('', f.gst, 'Any invoice')}${opt('with', f.gst, 'With GST only')}${opt('without', f.gst, 'No GST only')}</select>
     <select id="if-rate" aria-label="GST rate">${opt('', f.rate, 'Any rate')}${[18, 12, 5, 0].map((r) => opt(r, f.rate, r ? r + '%' : '0% (no GST)')).join('')}</select>
-    <select id="if-mech" aria-label="Mechanic">${opt('', f.mechanic, 'All mechanics')}${S.mechanics.map((m) => opt(m.id, f.mechanic, esc(m.name))).join('')}${opt('none', f.mechanic, 'No mechanic')}</select>
+    <select id="if-mech" aria-label="Partner">${opt('', f.mechanic, 'All partners')}${partnerOptions(f.mechanic)}${opt('none', f.mechanic, 'No partner')}</select>
     <input id="if-q" type="search" placeholder="Search number, name, GSTIN" value="${esc(f.q)}" aria-label="Search invoices" style="min-width:200px">
     <button class="btn btn-ghost btn-sm" type="button" data-act="invRegisterCsv">Download CSV</button>${isOwner() ? (S.imode ? `<button class="btn btn-ghost btn-sm" type="button" data-act="iselAll">Select all shown</button><button class="btn btn-primary btn-sm" type="button" data-act="iselDelete"${S.isel.size ? '' : ' disabled'}>Delete selected (${S.isel.size})</button><button class="btn btn-ghost btn-sm" type="button" data-act="iselMode">Done</button>` : '<button class="btn btn-ghost btn-sm" type="button" data-act="iselMode">Select invoices</button>') : ''}${isOwner() ? '<button class="btn btn-ghost btn-sm" type="button" data-act="backfillInvoices">Add past invoices</button>' : ''}</div>
-  <div class="kpis"><div class="kpi"><b>${t.count}</b><span>Invoices</span></div><div class="kpi"><b>${rupee(t.total)}</b><span>Invoice total</span></div><div class="kpi"><b>${rupee(t.gst)}</b><span>GST in these invoices</span></div><div class="kpi"><b>${rupee(t.cut)}</b><span>Mechanic cut</span></div><div class="kpi"><b>${rupee(t.company)}</b><span>Company share</span></div><div class="kpi"><b>${rupee(t.cut - t.payable)}</b><span>Mechanic cut still to pay</span></div></div>
-  <div class="card" style="margin-top:14px"><h3>Mechanic cut, with and without GST</h3><p class="tiny muted" style="margin:0 0 8px">${basisNote}</p>${mechTable || '<p class="muted">No invoices yet.</p>'}</div>
+  <div class="kpis"><div class="kpi"><b>${t.count}</b><span>Invoices</span></div><div class="kpi"><b>${rupee(t.total)}</b><span>Invoice total</span></div><div class="kpi"><b>${rupee(t.gst)}</b><span>GST in these invoices</span></div><div class="kpi"><b>${rupee(t.cut)}</b><span>Partner cut</span></div><div class="kpi"><b>${rupee(t.company)}</b><span>Company share</span></div><div class="kpi"><b>${rupee(t.cut - t.payable)}</b><span>Partner cut still to pay</span></div></div>
+  <div class="card" style="margin-top:14px"><h3>Partner cut, with and without GST</h3><p class="tiny muted" style="margin:0 0 8px">${basisNote}</p>${mechTable || '<p class="muted">No invoices yet.</p>'}</div>
   ${gstTable ? `<div class="card" style="margin-top:14px"><h3>GST summary for your accountant</h3>${gstTable}</div>` : ''}
   <div class="card" style="margin-top:14px"><h3>All invoices</h3>${table}</div>`;
 }
@@ -2422,7 +2440,7 @@ function salesModel() {
 }
 const sfRange = () => (S.sf.from || S.sf.to ? { from: S.sf.from || undefined, to: S.sf.to || undefined } : iPeriod(S.sf.period));
 function salesRows() { const f = S.sf; return filterAccounts(salesModel().accounts, { mechanic: f.mechanic, status: f.status, q: f.q, channel: f.channel, gst: f.gst, ...sfRange() }).sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt)); }
-const statusPill = (t) => `<span class="pill ${['Fully Paid', 'Settled'].includes(t) ? 'paid' : ['Customer Due', 'Overdue', 'Mechanic Remittance Due'].includes(t) ? 'lost' : ''}">${esc(t)}</span>`;
+const statusPill = (t) => `<span class="pill ${['Fully Paid', 'Settled'].includes(t) ? 'paid' : ['Customer Due', 'Overdue', 'Partner Remittance Due'].includes(t) ? 'lost' : ''}">${esc(t)}</span>`;
 const whoRecorded = (e) => (e.source === 'gateway' ? 'System (payment gateway)' : e.source === 'opening' ? 'Opening balance' : e.created_by ? (e.created_by === S.me.user_id ? 'You' : 'Team member') : 'System');
 const partnerOf = (leadId) => { const l = S.leads.find((x) => x.id === leadId); return l && l.garage_id && !l.mechanic_id ? 'garage' : 'mechanic'; };
 function entryRows(entries, withReverse = true) {
@@ -2461,12 +2479,12 @@ function salesTable(rows) {
   const cols = [
     { k: 'inv', label: 'Invoice', w: 132, kind: 'inv', sticky: 1, card: 'head', cell: (a) => `<b class="mt-inv">${esc(a.number)}</b><span class="mt-sub">${esc(dateText(a.issuedAt))}</span>` },
     { k: 'cust', label: 'Customer', w: 168, kind: 'text', sticky: 1, card: 'head', cell: cust },
-    { k: 'mech', label: 'Mechanic', w: 120, kind: 'text', card: 'detail', cell: (a) => `<span class="mt-name" title="${esc(a.mechanicName || '')}">${esc(a.mechanicName || '–')}</span>` },
+    { k: 'mech', label: 'Partner', w: 120, kind: 'text', card: 'detail', cell: (a) => `<span class="mt-name" title="${esc(a.mechanicName || '')}">${esc(a.mechanicName || '–')}</span>` },
     { k: 'share', label: 'Share', w: 84, kind: 'text', card: 'detail', cell: (a) => { const s = sh(a); return `<span class="mt-share" title="${esc(s.title)}">${esc(s.text)}${s.pct == null ? '' : `<i class="mt-bar" style="--p:${s.pct}%"></i>`}</span>`; } },
     { k: 'total', label: 'Total', w: 116, kind: 'num', card: 'head', cell: (a) => `<b>${mc(a.total)}</b>` },
     { k: 'company', label: 'Company', w: 112, kind: 'num', card: 'detail', cell: (a) => mc(a.byChannel.company_manual) },
     { k: 'online', label: 'Online', w: 112, kind: 'num', card: 'detail', cell: (a) => mc(a.byChannel.company_portal) },
-    { k: 'mechanic', label: 'Mechanic', w: 112, kind: 'num', card: 'detail', cell: (a) => mc(a.byChannel.mechanic) },
+    { k: 'mechanic', label: 'Partner', w: 112, kind: 'num', card: 'detail', cell: (a) => mc(a.byChannel.mechanic) },
     { k: 'outstanding', label: 'Customer owes', w: 116, kind: 'num', card: 'head', cell: (a) => mc(a.outstanding) },
     { k: 'remitDue', label: 'Mechanic owes us', w: 116, kind: 'num', card: 'detail', cell: (a) => mc(a.remitDue) },
     { k: 'payoutDue', label: 'We owe mechanic', w: 116, kind: 'num', card: 'detail', cell: (a) => mc(a.payoutDue) },
@@ -2481,16 +2499,16 @@ function sales() {
   const c = summaryCards(rows, S.ledger), opt = (v, cur, label) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${label}</option>`;
   const fin = S.finJob && m.accounts.find((a) => a.lead_id === S.finJob);
   const kpi = (v, l) => `<div class="kpi"><b>${rupee2(v)}</b><span>${l}</span></div>`;
-  const STAT = ['Unpaid', 'Partially Paid', 'Fully Paid', 'Customer Due', 'Overdue', 'Mechanic Remittance Due', 'Mechanic Payout Due', 'Settled'];
+  const STAT = ['Unpaid', 'Partially Paid', 'Fully Paid', 'Customer Due', 'Overdue', 'Partner Remittance Due', 'Partner Payout Due', 'Settled'];
   const table = rows.length ? salesTable(rows) : '<p class="muted">No jobs match. Jobs appear here once they are completed or have a payment.</p>';
   return `<h1>Sales and collections</h1><p class="muted">Every invoice, who collected the money, and what the customer, the mechanic and the company each still owe.</p>
   <div id="tgRoot"></div>
   ${isOwner() ? '<details class="ip-det"><summary>Import leads</summary><div id="ipRoot"></div></details>' : ''}
   <div id="spRoot"></div>
-  <div class="kpis">${kpi(c.invoiceSales, 'Invoice sales')}${kpi(c.collectedManual, 'Collected by the company')}${kpi(c.collectedPortal, 'Collected online')}${kpi(c.collectedMechanic, 'Collected by mechanics')}${kpi(c.customerOutstanding, 'Customers still owe')}${kpi(c.gst, 'GST in these invoices')}${kpi(c.mechanicsOweCompany, 'Mechanics owe the company')}${kpi(c.payoutsPending, 'Company owes mechanics')}${kpi(c.payoutsPaid, 'Mechanic payouts paid')}${c.gatewayFees ? kpi(c.gatewayFees, 'Gateway fees paid') : ''}</div>
+  <div class="kpis">${kpi(c.invoiceSales, 'Invoice sales')}${kpi(c.collectedManual, 'Collected by the company')}${kpi(c.collectedPortal, 'Collected online')}${kpi(c.collectedMechanic, 'Collected by partners')}${kpi(c.customerOutstanding, 'Customers still owe')}${kpi(c.gst, 'GST in these invoices')}${kpi(c.mechanicsOweCompany, 'Partners owe the company')}${kpi(c.payoutsPending, 'Company owes partners')}${kpi(c.payoutsPaid, 'Partner payouts paid')}${c.gatewayFees ? kpi(c.gatewayFees, 'Gateway fees paid') : ''}</div>
   ${fin ? finPanel(fin) : ''}
   <div class="mt-filters" role="search"><label class="mt-f"><span>Period</span><select id="sf-period" aria-label="Period">${IPERIODS.map(([k, n]) => opt(k, f.period, n)).join('')}</select></label>
-    <label class="mt-f"><span>Mechanic</span><select id="sf-mech" aria-label="Mechanic">${opt('', f.mechanic, 'All mechanics')}${S.mechanics.map((x) => opt(x.id, f.mechanic, esc(x.name))).join('')}${opt('none', f.mechanic, 'No mechanic')}</select></label>
+    <label class="mt-f"><span>Partner</span><select id="sf-mech" aria-label="Partner">${opt('', f.mechanic, 'All partners')}${partnerOptions(f.mechanic)}${opt('none', f.mechanic, 'No partner')}</select></label>
     <label class="mt-f"><span>Status</span><select id="sf-status" aria-label="Status">${opt('', f.status, 'Any status')}${STAT.map((x) => opt(x, f.status, x)).join('')}</select></label>
     <label class="mt-f"><span>Collected by</span><select id="sf-channel" aria-label="Collected by">${opt('', f.channel, 'Anyone')}${opt('company_manual', f.channel, 'Company, manual')}${opt('company_portal', f.channel, 'Company, online')}${opt('mechanic', f.channel, 'Mechanic')}</select></label>
     <label class="mt-f"><span>Invoice type</span><select id="sf-gst" aria-label="Invoice type">${opt('', f.gst, 'Any invoice')}${opt('with', f.gst, 'With GST')}${opt('without', f.gst, 'No GST')}</select></label>

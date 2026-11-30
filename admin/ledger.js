@@ -26,8 +26,8 @@ export function jobStatus({ outstanding = 0, remitDue = 0, payoutDue = 0, collec
   if (total > 0 || outstanding > 0) out.push(collected <= EPS && outstanding > EPS ? 'Unpaid' : outstanding > EPS ? 'Partially Paid' : 'Fully Paid');
   if (outstanding > EPS) out.push('Customer Due');
   if (overdue && outstanding > EPS) out.push('Overdue');
-  if (remitDue > EPS) out.push('Mechanic Remittance Due');
-  if (payoutDue > EPS) out.push('Mechanic Payout Due');
+  if (remitDue > EPS) out.push('Partner Remittance Due');
+  if (payoutDue > EPS) out.push('Partner Payout Due');
   if (outstanding <= EPS && remitDue <= EPS && payoutDue <= EPS && collected > EPS) out.push('Settled');
   return out;
 }
@@ -104,7 +104,7 @@ export function mechanicAccount({ mechanic, jobs, entries = [], now = Date.now()
     payoutTotalDue, paidOut, payoutRemaining, payoutCredit: r2(Math.max(0, paidOut - payoutTotalDue)),
     kind: mechanic && mechanic.kind === 'garage' ? 'garage' : 'mechanic',
     net, netLabel: settled ? 'Settled' : net < 0 ? (mechanic && mechanic.kind === 'garage' ? 'Garage' : 'Mechanic') + ' owes Mechanix Pro' : net > 0 ? 'Mechanix Pro owes ' + (mechanic && mechanic.kind === 'garage' ? 'garage' : 'mechanic') : 'Both sides owe the same, net nil',
-    status: settled ? 'Settled' : net < 0 ? 'Mechanic Remittance Due' : 'Mechanic Payout Due', jobAccounts: ja.map(({ __invoice, __entries, __mechanic, ...rest }) => rest),
+    status: settled ? 'Settled' : net < 0 ? 'Partner Remittance Due' : 'Partner Payout Due', jobAccounts: ja.map(({ __invoice, __entries, __mechanic, ...rest }) => rest),
   };
 }
 
