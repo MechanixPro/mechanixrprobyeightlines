@@ -30,3 +30,12 @@ test("the Today pill and the two Today cards open the Bookings and Enquiries lis
   assert.match(a, /madeToday\(l\) && isBookedLead\(l\)/); assert.match(a, /enquiredToday\(l\)/);
   assert.ok(PILLS.some(([v]) => v === 'today'));
 });
+
+test('Enquiries fills its list, and Follow-ups reach every team member and the phone bar', async () => {
+  const fs = await import('node:fs');
+  const a = fs.readFileSync(new URL('../admin/admin.js', import.meta.url), 'utf8');
+  assert.match(a, /if \(S\.tab === 'leads' \|\| S\.tab === 'enquiries'\) renderList\(\)/);   // the list was empty on the Enquiries tab
+  const f = fs.readFileSync(new URL('../crm/pages/followups.js', import.meta.url), 'utf8');
+  assert.match(f, /p_view: 'unassigned'/); assert.match(f, /Everyone on the team sees follow-ups/);
+  assert.match(fs.readFileSync(new URL('../crm/crm.js', import.meta.url), 'utf8'), /ids = \['mine', 'followups', 'callnow'/);
+});

@@ -20,7 +20,10 @@ export async function render(root, ctx) {
 
 async function draw(root, ctx) {
   const all = ctx.can('view_all_leads');
-  const raw = await rpc('crm_queue', { p_view: all ? 'all' : 'mine', p_search: null });
+  // Everyone on the team sees follow-ups: their own, and the open leads nobody owns yet (so none is missed). Supervisors see all.
+  let raw;
+  if (all) raw = await rpc('crm_queue', { p_view: 'all', p_search: null });
+  else { const [mine, free] = await Promise.all([rpc('crm_queue', { p_view: 'mine', p_search: null }), rpc('crm_queue', { p_view: 'unassigned', p_search: null }).catch(() => [])]); const seen = new Set(); raw = [...(mine || []), ...(free || [])].filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true))); }
   const missed = missedCallQueue(raw);
   let qraw = [], qOff = false;
   try { qraw = await rpc('crm_quotes_waiting'); } catch (e) { qOff = true; }

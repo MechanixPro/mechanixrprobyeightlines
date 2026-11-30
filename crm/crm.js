@@ -156,7 +156,7 @@ async function boot() {
   $('#who').textContent = S.me.name + ' · Care Buddy' + (S.me.role === 'supervisor' ? ' (supervisor)' : ''); $('#avatar').textContent = initials(S.me.name);
   renderTabs(); loadWaiting();
   // Left menu, phone drawer and bottom bar (shared with Admin, ds.js). The bottom bar shows the four screens used most, then Menu.
-  const list0 = screens(), ids = ['mine', 'callnow', 'inbox', 'dispatch', 'dashboard', 'leads'].filter((id) => list0.some((x) => x.id === id)).slice(0, 4);
+  const list0 = screens(), ids = ['mine', 'followups', 'callnow', 'inbox', 'dispatch', 'dashboard', 'leads'].filter((id) => list0.some((x) => x.id === id)).slice(0, 4);
   shell = initShell({ jumps: ids.map((id) => [id, list0.find((x) => x.id === id).title, () => go(id)]) });
   $('#gsearch').addEventListener('submit', (e) => {   // global search: open Leads filtered by what was typed
     e.preventDefault(); const q = $('#gq').value.trim(); if (!q || !pageOk('leads')) return;
