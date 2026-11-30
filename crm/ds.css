@@ -493,9 +493,10 @@ body{background:var(--bg)}
 .kpis>:nth-child(4n+4),.stat-row>:nth-child(4n+4){background:var(--tint-green)}
 button.stat.clickable:hover,button.kpi:hover{filter:brightness(.97)}
 .stat.bad b,.kpi.bad b{color:var(--bad-text)}.stat.good b,.kpi.good b{color:var(--good-text)}
-/* tables */
-.table-wrap{overflow:hidden}
+/* tables: wide ones scroll sideways inside their card instead of being cut off */
+.table-wrap,.scroll,.flow-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 th{background:var(--surface2)}
+td,th{text-align:left}td.num,th.num,td.gd-n{text-align:right}
 /* fields and dialogs */
 input:not([type=checkbox]):not([type=radio]),select,textarea{border-color:var(--border)}
 .dialog,.mx-dialog,dialog{border-radius:var(--radius-sheet)}
@@ -518,3 +519,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border-color:var(--
   .bottombar button:last-child{border-left:0}
   .body{padding-bottom:calc(var(--tab-h) + var(--s5) + var(--sab) + var(--s4))}
 }
+/* dialogs: roomier, softer, wide enough for a table */
+.mx-dialog,.modal-box,.modal-back>.modal,.flow-box{max-width:520px;padding:var(--s5);border-color:transparent;border-radius:var(--radius-sheet);box-shadow:var(--shadow-lg)}
+.modal-back>.modal.wide,.flow-box.wide{max-width:820px}
+.mx-dialog h2,.modal-box h2,.modal-back>.modal h2,.flow-box h3{font-size:20px;font-weight:800;letter-spacing:-.01em}
