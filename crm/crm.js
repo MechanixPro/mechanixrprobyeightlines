@@ -378,7 +378,7 @@ function headNew(l) {
     const c = S.flow && S.flow.conf, ap = S.flow && S.flow.est && S.flow.est.approval, m0 = S.money || {};
     const m = moneyTriple({ total: m0.invoice_total != null ? m0.invoice_total : null, paid: m0.paid || 0 });
     const steps = progressSteps({ confirmed: flowPaid(l), assigned: !!(l.mechanic_id || l.mechanic_name || l.garage_id), stage: c && c.stage, quoteStatus: ap && ap.status, completed: l.status === 'completed', balance: m.balance, hasInvoice: m0.invoice_total != null, closed: ['lost', 'junk', 'cancelled'].includes(l.status) });
-    return progressHtml(steps) + moneyHtml(m) + codeCardHtml(c && c.door, { actions: flowPaid(l) && !['lost', 'junk', 'cancelled'].includes(l.status) }) + partnerCardHtml(l.mechanic_name || l.garage_name ? { name: l.mechanic_name || l.garage_name, kind: l.garage_id ? 'garage' : 'technician', phone: l.mechanic_phone } : null);
+    return progressHtml(steps) + moneyHtml(m) + codeCardHtml(c && c.door, { actions: flowPaid(l) && !['lost', 'junk', 'cancelled'].includes(l.status) }) + partnerCardHtml(l.mechanic_name || l.garage_name ? { name: l.mechanic_name || l.garage_name, kind: l.garage_id ? 'garage' : 'technician', phone: l.mechanic_phone || l.garage_phone } : null);
   } catch (e) { return ''; }
 }
 function renderSheet() {
@@ -602,10 +602,13 @@ function doneShares(l) {
   if (!BOOKED.includes(l.status)) return '';
   const m0 = S.money || {}, total = m0.invoice_total != null ? Number(m0.invoice_total) : null, got = Number(m0.paid) || 0, left = total != null ? Math.max(0, total - got) : 0;
   const pName = l.mechanic_name || l.garage_name || '';
-  const url = l.mechanic_phone ? tellUrl(l.mechanic_phone, partnerDetailsMessage({ name: pName, bookingId: l.booking_id, service: l.service_name, bike: l.bike, area: l.area, date: l.preferred_date, total, paid: got, left })) : null;
+  const pPhone = l.mechanic_phone || l.garage_phone || '';
+  const url = pPhone ? tellUrl(pPhone, partnerDetailsMessage({ name: pName, bookingId: l.booking_id, service: l.service_name, bike: l.bike, area: l.area, date: l.preferred_date, total, paid: got, left })) : null;
   const partner = url ? `<a class="btn wa" target="_blank" rel="noopener" data-share="partner" href="${esc(url)}">Share details with ${esc(String(pName).split(' ')[0])}</a>`
-    : (pName ? '<span class="tiny muted">The number for ' + esc(pName) + ' is in Admin, so the details cannot be shared from here.</span>' : '<span class="tiny muted">No technician or garage yet, so there is nobody to share the details with.</span>');
-  const ask = l.status === 'completed' && left > 0.5 && (can('assign_leads') || can('send_payment_link')) ? `<button class="btn primary" type="button" data-act="askPay" data-left="${Math.ceil(left)}">Ask for payment, ${rupee(Math.ceil(left))}</button>` : '';
+    : (pName ? '<span class="tiny muted">There is no number for ' + esc(pName) + ' that you can see. A supervisor or Admin can share the details.</span>' : '<span class="tiny muted">No technician or garage yet, so there is nobody to share the details with.</span>');
+  const canLink = can('assign_leads') || can('send_payment_link');
+  // A Done booking with money still to collect gets the payment link. With no invoice yet the balance is unknown, so the link dialog opens and the amount is typed there.
+  const ask = !canLink || l.status !== 'completed' ? '' : left > 0.5 ? `<button class="btn primary" type="button" data-act="askPay" data-left="${Math.ceil(left)}">Ask for payment, ${rupee(Math.ceil(left))}</button>` : total == null ? '<button class="btn primary" type="button" data-act="payLink">Send payment link to collect the balance</button>' : '';
   return partner + ask;
 }
 async function askPay(btn) {

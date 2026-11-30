@@ -6,8 +6,8 @@ const src = readFileSync(new URL('../admin/admin.js', import.meta.url), 'utf8');
 
 test('every pill value is a status the list filter understands', () => {
   const f = src.slice(src.indexOf('function filtered('), src.indexOf('function renderList() {'));
-  for (const [v] of PILLS) if (!['open', 'all', 'overdue', 'junk', 'cancelled', 'paid'].includes(v)) assert.ok(['new', 'contacted', 'quoted', 'payment_sent', 'completed', 'lost'].includes(v), v);
-  assert.match(f, /'open'/); assert.match(f, /'overdue'/); assert.match(f, /'junk'/);
+  for (const [v] of PILLS) if (!['open', 'all', 'overdue', 'junk', 'cancelled', 'paid', 'today'].includes(v)) assert.ok(['new', 'contacted', 'quoted', 'payment_sent', 'completed', 'lost'].includes(v), v);
+  assert.match(f, /'open'/); assert.match(f, /'overdue'/); assert.match(f, /'junk'/); assert.match(f, /ST === 'today'/);
 });
 test('pills show counts, mark the active one, hide empty rare ones', () => {
   const h = pillsHtml({ open: 14, new: 3, paid: 5 }, 'open');
@@ -21,4 +21,12 @@ test('phone mask keeps two digits at each end and never shows the middle', () =>
   assert.equal(maskPhone('9000000001'), '90•••••01');
   assert.equal(maskPhone('+91 90000 00001'), '90•••••01');
   assert.equal(maskPhone('123'), '•••••••'); assert.equal(maskPhone(null), '•••••••');
+});
+
+test("the Today pill and the two Today cards open the Bookings and Enquiries lists for today", () => {
+  const a = src;
+  assert.match(a, /data-kpi="bookedToday"/); assert.match(a, /data-kpi="enqToday"/);
+  assert.match(a, /S\.tab = kb\.dataset\.kpi === 'bookedToday' \? 'leads' : 'enquiries'; S\.status = 'today'/);
+  assert.match(a, /madeToday\(l\) && isBookedLead\(l\)/); assert.match(a, /enquiredToday\(l\)/);
+  assert.ok(PILLS.some(([v]) => v === 'today'));
 });

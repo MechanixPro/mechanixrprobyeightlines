@@ -1,11 +1,11 @@
 // The Bookings list filter pills and the masked phone shown in list rows (new design, Stage 3). Pure strings, no page, no database.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // value = what S.status holds (the same values the old Status select used), label = words on the pill.
-export const PILLS = [['paid', 'Booked'], ['completed', 'Done'], ['open', 'Open'], ['new', 'New'], ['contacted', 'Contacted'], ['quoted', 'Quote sent'], ['payment_sent', 'Advance link sent'], ['cancelled', 'Cancelled'], ['lost', 'Lost'], ['overdue', 'Customer overdue'], ['junk', 'Junk'], ['all', 'All']];
+export const PILLS = [['paid', 'Booked'], ['today', 'Today'], ['completed', 'Done'], ['open', 'Open'], ['new', 'New'], ['contacted', 'Contacted'], ['quoted', 'Quote sent'], ['payment_sent', 'Advance link sent'], ['cancelled', 'Cancelled'], ['lost', 'Lost'], ['overdue', 'Customer overdue'], ['junk', 'Junk'], ['all', 'All']];
 
 /** counts: { value: number }. A pill whose count is 0 still shows, so the row does not jump around, except the two rare ones. */
 /** Which pills each page shows: Enquiries = leads not yet booked; Bookings = confirmed ones. 'all' is on both so a search can find anything. */
-export const PILLS_FOR = { enquiries: ['open', 'new', 'contacted', 'quoted', 'payment_sent', 'lost', 'junk', 'all'], leads: ['paid', 'completed', 'cancelled', 'overdue', 'all'] };
+export const PILLS_FOR = { enquiries: ['open', 'today', 'new', 'contacted', 'quoted', 'payment_sent', 'lost', 'junk', 'all'], leads: ['paid', 'today', 'completed', 'cancelled', 'overdue', 'all'] };
 export const defaultPill = (tab) => (tab === 'enquiries' ? 'open' : 'paid');
 /** The pill to use when a page opens: keep the current one if this page has it, else the page's own default. */
 export const pillFor = (tab, current) => ((PILLS_FOR[tab] || []).includes(current) ? current : defaultPill(tab));

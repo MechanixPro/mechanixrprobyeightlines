@@ -362,3 +362,7 @@ tr.is-paid td:first-child{box-shadow:inset 4px 0 0 var(--good)}
   .cu-r>.cu-paid::before{content:"Paid"}
   .cu-r>.cu-last::before{content:"Last booking  "}
 }
+
+/* A KPI card that opens a list (Today dashboard). #view beats ds.css, which loads later. */
+#view button.kpi-btn{font:inherit;text-align:left;cursor:pointer;border:1px solid var(--line,#e5e7eb);background:var(--surface,#fff);color:inherit;min-height:44px}
+#view button.kpi-btn:hover{border-color:var(--brand,#14295A)}#view button.kpi-btn:focus-visible{outline:2px solid var(--brand,#14295A);outline-offset:2px}

@@ -254,6 +254,7 @@ document.addEventListener('input', (e) => { if (e.target.id === 'cc-co') ACT.ccC
 document.addEventListener('input', (e) => { const t = e.target; if (t && t.matches && t.matches('.ptable [data-k=price]')) { const tr = t.closest('tr'), g = gstOf(parseInt(t.value, 10) || 0), a = tr.querySelector('.gstc'), b = tr.querySelector('.totc'); if (a) a.textContent = g.gst; if (b) b.innerHTML = '<b>' + g.total + '</b>'; } });
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-goassign]')) { const h = [...document.querySelectorAll('#flowCard h4')].find((x) => /Garage or partner/.test(x.textContent)); const t = h || $('#flowCard'); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+  const kb = e.target.closest('[data-kpi]'); if (kb && (kb.dataset.kpi === 'bookedToday' || kb.dataset.kpi === 'enqToday')) { S.tab = kb.dataset.kpi === 'bookedToday' ? 'leads' : 'enquiries'; S.status = 'today'; S.fFrom = S.fTo = ''; S.q = ''; S.vehicle = ''; S.assign = 'all'; syncNav(); render(); return; }
   const pf = e.target.closest('[data-pill]'); if (pf) { S.status = pf.dataset.pill; render(); return; }
   const dt = e.target.closest('[data-dt]'); if (dt) { S.dt = dt.dataset.dt; document.querySelectorAll('.dpanel').forEach((p) => { p.hidden = p.id !== 'dt-' + S.dt; }); document.querySelectorAll('[data-dt]').forEach((b) => b.setAttribute('aria-selected', b.dataset.dt === S.dt)); return; }
   const gb = e.target.closest('[data-group]'); if (gb) { const g = gb.dataset.group; S.tab = S.lastTab[g] || firstTab(g); syncNav(); render(); return; }
@@ -361,7 +362,8 @@ function dash() {
   return `<h1>Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${esc(S.me.name)}</h1>
   ${filterBar}
   <div class="kpis">
-    <div class="kpi"><b>${today.length}</b><span>Bookings today</span></div>
+    <button type="button" class="kpi kpi-btn" data-kpi="bookedToday" aria-label="Bookings made today, open the list"><b>${S.leads.filter((l) => isBookedLead(l) && madeToday(l)).length}</b><span>Bookings made today</span></button>
+    <button type="button" class="kpi kpi-btn" data-kpi="enqToday" aria-label="Enquiries today, open the list"><b>${S.leads.filter(enquiredToday).length}</b><span>Enquiries today</span></button>
     <div class="kpi"><b>${openIssueCount(S.issues)}</b><span>Open issues</span></div>
     <div class="kpi"><b>${week.length}</b><span>Bookings: ${rl}</span></div>
     <div class="kpi"><b>${conv}%</b><span>Paid conversion (${rl})</span></div>
@@ -632,11 +634,16 @@ function reports() {
 const SRC_LABEL = { website: 'Website', whatsapp: 'WhatsApp', phone: 'Phone call', walk_in: 'Walk-in', app: 'Customer app', instagram: 'Instagram' };
 // A new lead nobody has contacted within 15 minutes shows how long it has been waiting.
 const waitingMin = (l) => { if (l.status !== 'new' || l.crm_first_contact_at || l.deleted_at) return 0; const m = Math.floor((Date.now() - new Date(l.created_at).getTime()) / 6e4); return m > 15 ? m : 0; };
+/** A confirmed booking, and the day it was made: when the fee or money came in, else when it was created (India time). 'Today' on Bookings and Enquiries uses these. */
+const isBookedLead = (l) => ['paid', 'scheduled', 'completed'].includes(l.status);
+const madeAt = (l) => l.confirm_paid_at || l.paid_at || l.crm_won_at || l.created_at;
+const madeToday = (l) => isoDay(madeAt(l)) === todayIST();
+const enquiredToday = (l) => !isBookedLead(l) && isoDay(l.created_at) === todayIST();
 function filtered(statusOverride) {
   const ST = statusOverride === undefined ? S.status : statusOverride;
   const q = S.q.trim().toLowerCase(), dr = dateRange();
   const overdueSet = ST === 'overdue' ? new Set(salesModel().accounts.filter((a) => a.statusLabels.includes('Overdue')).map((a) => a.lead_id)) : null;
-  const statusOk = (l) => ST === 'overdue' ? overdueSet.has(l.id) : ST === 'all' || (ST === 'open' ? ['new', 'contacted', 'quoted', 'payment_sent'].includes(l.status) : ST === 'paid' ? ['paid', 'scheduled'].includes(l.status) : l.status === ST);   // "Booked" covers both stored values
+  const statusOk = (l) => ST === 'today' ? (S.tab === 'enquiries' ? enquiredToday(l) : madeToday(l) && isBookedLead(l)) : ST === 'overdue' ? overdueSet.has(l.id) : ST === 'all' || (ST === 'open' ? ['new', 'contacted', 'quoted', 'payment_sent'].includes(l.status) : ST === 'paid' ? ['paid', 'scheduled'].includes(l.status) : l.status === ST);   // "Booked" covers both stored values
   return (ST === 'junk' ? S.junkLeads || [] : S.leads).filter((l) => statusOk(l) &&
     (!S.vehicle || vehicleOf(l) === S.vehicle) &&
     (!dr || (l.preferred_date && l.preferred_date >= dr.from && l.preferred_date <= dr.to)) &&
