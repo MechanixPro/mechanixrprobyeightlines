@@ -8,6 +8,7 @@ import { teamEmails } from './desk-notify.ts';
 import { paidConfirmation, feeReceipt, quoteMail, etaChanged, mechanicOnTheWay } from './email-templates.ts';
 import { COMPANY } from './company.ts';
 import { gstSplit } from './confirm-fee.ts';
+import { discountedQuote } from './collect-payment.ts';
 import { formatWhen } from './when.ts';
 import { idParam } from './booking-id.ts';
 import { deliver, deliverAll, dueKinds, olderThan, teamPaidMessage, teamNudgeMessage, teamIssueMessage, type Kind, type Result, type Store } from './notify.ts';
@@ -119,10 +120,11 @@ export async function resendKind(db: Db, leadId: string, kind: Kind): Promise<st
 /* ---------- quote and delivery messages (sent by quote-send) ---------- */
 export async function sendQuoteMessages(db: Db, leadId: string, version: number, revised: boolean, force = false, only: 'quote_email' | 'quote_whatsapp' | null = null): Promise<Record<string, string>> {
   const { data: lead } = await db.from('leads').select('*').eq('id', leadId).maybeSingle();
-  const { data: q } = await db.from('job_quotes').select('*').eq('lead_id', leadId).eq('version', version).maybeSingle();
-  if (!lead || !q) return { error: 'not found' };
+  const { data: q0 } = await db.from('job_quotes').select('*').eq('lead_id', leadId).eq('version', version).maybeSingle();
+  if (!lead || !q0) return { error: 'not found' };
+  const q = discountedQuote(q0, lead);
   const c = await contextOf(db, lead);
-  const email = async (): Promise<Result> => mailTo(db, leadId, c.email, 'quote', quoteMail({ ...siteInfo(), name: lead.name, ref: lead.booking_id ?? null, version, lines: q.lines, subtotal: Number(q.subtotal), gst: Number(q.gst), total: Number(q.total), feeCredit: Number(q.fee_credit), balance: Number(q.balance), etaText: q.eta_text, trackUrl: c.trackUrl, revised }));
+  const email = async (): Promise<Result> => mailTo(db, leadId, c.email, 'quote', quoteMail({ ...siteInfo(), name: lead.name, ref: lead.booking_id ?? null, version, lines: q.lines, subtotal: Number(q.subtotal), discount: Number(q.discount) || 0, gst: Number(q.gst), total: Number(q.total), feeCredit: Number(q.fee_credit), balance: Number(q.balance), etaText: q.eta_text, trackUrl: c.trackUrl, revised }));
   // The existing "Quote ready" template (mxp_quote_ready_v2): first name, booking, total. The itemised quote and the approval link are in the email and on the tracking page.
   const wa = async (): Promise<Result> => {
     if (!lead.consent_whatsapp || lead.opted_out) return { ok: false, skipped: true, error: 'customer did not agree to WhatsApp updates' };

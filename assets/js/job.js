@@ -119,7 +119,7 @@
     if (!z) return '<p class="muted" id="jv-quote">No quote yet. The desk builds it after your check.</p>';
     var k = QSTAT[z.status] || ['jm-wait', z.status, ''], rows = (z.lines || []).map(function (l) { return '<tr><td>' + esc(l.name) + '</td><td class="r">' + rs(l.amount) + '</td></tr>'; }).join('');
     return '<div class="jm-quote" id="jv-quote"><div class="' + k[0] + '" role="status"><b>' + k[1] + '</b>' + k[2] + '</div><table><tbody>' + rows
-      + '<tr><td>Before GST</td><td class="r">' + rs(z.subtotal) + '</td></tr><tr><td>GST 18%</td><td class="r">' + rs(z.gst) + '</td></tr><tr class="b"><td>Total</td><td class="r">' + rs(z.total) + '</td></tr>'
+      + '<tr><td>Before GST</td><td class="r">' + rs(z.subtotal) + '</td></tr>' + (Number(z.discount) ? '<tr><td>Discount</td><td class="r">− ' + rs(z.discount) + '</td></tr>' : '') + '<tr><td>GST 18%</td><td class="r">' + rs(z.gst) + '</td></tr><tr class="b"><td>Total</td><td class="r">' + rs(z.total) + '</td></tr>'
       + (Number(z.fee_credit) ? '<tr><td>Confirmation fee paid</td><td class="r">− ' + rs(z.fee_credit) + '</td></tr>' : '') + '<tr class="b"><td>Balance for the customer</td><td class="r">' + rs(z.balance) + '</td></tr></tbody></table>'
       + (z.eta_text && z.status !== 'declined' ? '<p><b>Delivery:</b> ' + esc(z.eta_text) + '</p>' : '') + '<p class="hint">Version ' + esc(z.version) + '. You cannot change the quote here. The desk revises it.</p></div>';
   };

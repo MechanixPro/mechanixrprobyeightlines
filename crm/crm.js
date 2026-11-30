@@ -408,7 +408,7 @@ function renderSheet() {
       ${canConfirmBooking(l, { canCreate: can('create_bookings'), userId: S.me.user_id, boss: canTech() }) ? '<button class="btn primary" type="button" data-act="confirmBooking">Confirm booking</button>' : ''}
       ${can('edit_leads') && mineOrBoss && !l.crm_won_at && !['lost', 'junk'].includes(l.status) ? '<button class="btn" type="button" data-act="editBooking">Edit booking</button>' : ''}
       ${l.mechanic_phone && canAct && l.status !== 'lost' ? `<button class="btn wa" type="button" data-act="sendJob">Send job to ${esc(String(l.mechanic_name || 'technician').split(' ')[0])}</button>` : ''}
-      ${can('assign_leads') && !BOOKED.includes(l.status) && !['lost', 'junk'].includes(l.status) ? '<button class="btn ghost" type="button" data-act="payLink">Custom amount link</button>' : ''}
+      ${can('assign_leads') && !BOOKED.includes(l.status) && !flowPaid(l) && !['lost', 'junk'].includes(l.status) ? '<button class="btn ghost" type="button" data-act="payLink">Custom amount link</button>' : ''}
       ${can('create_tickets') ? '<button class="btn ghost" type="button" data-act="ticket">Raise a ticket</button>' : ''}
       ${canMarkJunk(l, S.me.is_admin) ? '<button class="btn ghost" type="button" data-act="junkOpen">Mark as junk</button>' : ''}${canRestoreJunk(l, S.me.is_admin) ? '<button class="btn" type="button" data-act="junkRestore">Restore</button>' : ''}</div>
     ${l.status === 'junk' ? `<p class="alert">Junk${l.junk_reason ? ': ' + esc(l.junk_reason) : ''}. It is kept as data and left out of follow-ups, reminders and totals.</p>` : ''}

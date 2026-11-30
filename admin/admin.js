@@ -21,7 +21,7 @@ import { filterAccounts, salesCsv, ledgerCsv, entryLabel } from './sales-view.js
 import { effectiveRate, jobSplit, cleanCommission, payoutShareText, statementShareText, PLACES } from './commission.js';
 import { customerSummaries, customerLeads, normPhone, bookingRows, summarize } from './customer-bookings.js';
 import { adsConversions } from './ads-export.js';
-import { bookingStep, nextAction as stepAction, stepGuard, lostReasonCheck, LOST_REASONS, conversionReport, paidBadge, flowPaid } from './booking-steps.js';
+import { bookingStep, nextAction as stepAction, stepGuard, lostReasonCheck, LOST_REASONS, conversionReport, paidBadge, flowPaid, balanceOpen } from './booking-steps.js';
 import { PILLS, pillsHtml, maskPhone } from './booking-pills.js';
 import { progressSteps, progressHtml, moneyTriple, moneyHtml, codeCardHtml, partnerCardHtml } from './booking-head.js';
 import { createFlow } from './flow-core.js';
@@ -982,6 +982,7 @@ async function openLeadBase(id, silent) {
   const panel = (id, inner) => `<section class="dpanel" id="dt-${id}"${S.dt === id ? '' : ' hidden'}>${inner}</section>`;
   const linkBlock = l.payment_link ? `<p class="small">Payment link: <a href="${esc(l.payment_link)}" target="_blank" rel="noopener">${esc(l.payment_link)}</a> (${rupee(l.amount_due)})</p><p><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="https://wa.me/91${esc(l.phone)}?text=${encodeURIComponent('Hi ' + String(l.name).split(' ')[0] + ', here is your secure link to pay ' + rupee(l.amount_due) + ' for ' + (l.booking_id ? 'booking ' + l.booking_id : 'your request') + ': ' + l.payment_link)}">Send link on WhatsApp</a></p>` : '';
   const customerEmail = S.customers.find((c) => c.id === l.customer_id)?.email || '';
+  const payOpen = balanceOpen(l, (() => { try { return buildInvoice(withBike(l), S.services).total; } catch (e) { return 0; } })());   // a booking the desk marked paid does not ask for a payment link again, unless money is genuinely still owed
   const P_UPDATE = `    <div class="card" style="margin-top:12px"><h3>Update</h3>
       <label class="label" for="ls">Status</label><select id="ls" data-state="${esc(curState)}">${statusOptions(curState).map((o) => `<option value="${o.value}"${o.value === curState ? ' selected' : ''}${o.disabled ? ' disabled' : ''}>${esc(o.label)}</option>`).join('')}</select><p class="tiny muted" id="lsMsg" role="status" aria-live="polite" style="margin:4px 0 0"></p>
       <div id="lostBox" hidden><label class="label" for="lr">Why was it lost? (required)</label><select id="lr"><option value="">Choose a reason</option>${LOST_REASONS.map((r) => `<option>${esc(r)}</option>`).join('')}</select>
@@ -996,9 +997,9 @@ async function openLeadBase(id, silent) {
       <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><b>Money received already</b>
         <label class="label" for="pby">Who received it</label><select id="pby"><option value="company_manual">The company (cash, bank or UPI)</option>${l.mechanic_id ? `<option value="mechanic">The mechanic ${esc((S.mechanics.find((m) => m.id === l.mechanic_id) || {}).name || '')}</option>` : l.garage_id ? `<option value="mechanic">The garage ${esc(l.garage_name || '')}</option>` : ''}</select>${l.mechanic_id || l.garage_id ? '' : '<p class="tiny muted" style="margin:4px 0 0">Assign a garage or mechanic on the Booking tab to record money they collected.</p>'}
         <div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" data-act="markPaid">Record payment received</button></div></div>
-      <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><b>Ask the customer to pay online</b>${linkBlock}
+      ${payOpen ? `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><b>Ask the customer to pay online</b>${linkBlock}
         <label class="label" for="pe">Customer email <span class="muted" style="font-weight:400">(the payment link is emailed here)</span></label><input id="pe" type="email" inputmode="email" autocomplete="off" maxlength="254" placeholder="name@example.com" value="${esc(customerEmail)}">
-        <div style="margin-top:10px"><button class="btn btn-ghost btn-sm" type="button" data-act="emailLink">Email payment link</button></div></div>
+        <div style="margin-top:10px"><button class="btn btn-ghost btn-sm" type="button" data-act="emailLink">Email payment link</button></div></div>` : '<p class="small" style="border-top:1px solid var(--line);margin:14px 0 0;padding-top:12px"><b>Paid.</b> The desk marked this booking paid, so no payment link is needed.</p>'}
       <p class="tiny muted" style="margin:12px 0 0">Online payments through the payment gateway are recorded automatically. Paid bookings stop all automatic reminders.</p></div>`;
   const partnerCard = (l) => { const m = S.mechanics.find((x) => x.id === l.mechanic_id), name = l.garage_id ? (l.garage_name || 'Partner garage') : (m ? m.name : ''); return `<div class="card"><h3>Partner</h3>${name ? `<dl class="kv"><dt>Assigned to</dt><dd><b>${esc(name)}</b></dd><dt>Type</dt><dd>${l.garage_id ? 'Partner garage' : 'Technician'}</dd>${m && m.phone ? `<dt>Phone</dt><dd><a href="tel:+91${esc(m.phone)}">+91 ${esc(m.phone)}</a></dd>` : ''}</dl>` : '<p class="small muted">Not assigned yet.</p>'}<div class="row-btns"><button class="btn btn-ghost btn-sm" type="button" data-goassign>${name ? 'Reassign' : 'Assign'}</button></div></div>`; };
   $('#sheetPanel').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="sheetTitle" style="margin:0">${esc(bid(l))}</h2><button class="btn btn-ghost btn-sm" type="button" data-act="close">Close</button></div>

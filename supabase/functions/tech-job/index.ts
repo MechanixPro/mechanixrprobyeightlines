@@ -10,7 +10,7 @@ import { formatWhen } from '../_shared/when.ts';
 import { navigateUrl } from '../_shared/eta.ts';
 import { sendOnTheWay } from '../_shared/after-payment.ts';
 import { buildInvoice } from '../_shared/invoice.ts';
-import { collectAction, cashAllowed, isArrived } from '../_shared/collect-payment.ts';
+import { collectAction, cashAllowed, isArrived, discountedQuote } from '../_shared/collect-payment.ts';
 import { cleanResults } from '../_shared/pro-check.ts';
 import { liveUploadUrls, liveAdd } from '../_shared/live.ts';
 import { isKind, isCode, isPickupJob, handoverHash, sameHash, stepState, afterWrongTry, cleanPhotos, cleanUploadRequest, HANDOVER_KINDS, MAX_ATTEMPTS, DOOR_KIND, photoPolicy, allowedStages, doorState, canChooseOutcome } from '../_shared/handover.ts';
@@ -269,7 +269,7 @@ async function visit(req: Request, db: ReturnType<typeof adminDb>, link: any, le
       photos: { min: pol.min, labels: pol.labels, hint: pol.hint }, pay: payView(lead, stage), first_name: String(lead.name ?? '').split(' ')[0], address: lead.address ?? null, area: lead.area ?? null, pincode: lead.pincode ?? null,
       // Journey: the Navigate link, the quote read-only (from quoteView below), what the customer added (not their complaints about the mechanic), and whether live location may be shared now.
       navigate_url: navigateUrl({ lat: lead.lat, lng: lead.lng, address: [lead.address, lead.area, lead.pincode].filter(Boolean).join(', '), vehicle: lead.vehicle }),
-      share_ok: stage === 'on_the_way' || stage === 'arrived', quote_view: await quoteView(db, lead.id), customer_note: await customerNote(db, lead.id) });
+      share_ok: stage === 'on_the_way' || stage === 'arrived', quote_view: await quoteView(db, lead), customer_note: await customerNote(db, lead.id) });
   }
   if (!paid) return json(req, { error: 'This booking is not paid yet. Ask the desk.' }, 409);
   if (action === 'visit_status') {
@@ -352,9 +352,10 @@ async function journey(req: Request, db: ReturnType<typeof adminDb>, link: any, 
   return json(req, r, r.ok ? 200 : r.stopped ? 409 : 400);
 }
 /** The latest sent, approved or declined quote, read-only on the mechanic's screen (lines, total, balance, delivery). The mechanic cannot change it; Start work stays blocked until it is approved. */
-async function quoteView(db: ReturnType<typeof adminDb>, leadId: string) {
-  const { data: q } = await db.from('job_quotes').select('status,version,eta_text,lines,subtotal,gst,total,fee_credit,balance').eq('lead_id', leadId).in('status', ['sent', 'approved', 'declined']).order('version', { ascending: false }).limit(1).maybeSingle();
-  return !q ? null : { status: q.status, version: q.version, eta_text: q.eta_text ?? null, lines: q.lines ?? [], subtotal: q.subtotal, gst: q.gst, total: q.total, fee_credit: q.fee_credit, balance: q.balance };
+async function quoteView(db: ReturnType<typeof adminDb>, lead: any) {
+  const { data: q0 } = await db.from('job_quotes').select('status,version,eta_text,lines,subtotal,gst,total,fee_credit,balance,gst_rate').eq('lead_id', lead.id).in('status', ['sent', 'approved', 'declined']).order('version', { ascending: false }).limit(1).maybeSingle();
+  const q = discountedQuote(q0, lead);   // a coupon or last-minute discount comes off the total and the balance, as on the invoice
+  return !q ? null : { status: q.status, version: q.version, eta_text: q.eta_text ?? null, lines: q.lines ?? [], subtotal: q.subtotal, discount: q.discount ?? 0, gst: q.gst, total: q.total, fee_credit: q.fee_credit, balance: q.balance };
 }
 /** What the customer added to the booking, for the mechanic: address note, vehicle details, what they say is wrong, and photos as links that last 10 minutes. Their complaints are never included. */
 async function customerNote(db: ReturnType<typeof adminDb>, leadId: string) {

@@ -33,6 +33,14 @@ export const discounted = (q: any, lead: any): number => {
   const inv = buildInvoice({ ref: '', name: '', phone: '', created_at: lead.created_at, invoice_override: { basis: 'excl', rate: Number(q.gst_rate) || 18, lines: q.lines }, coupon_discount: lead.coupon_discount, extra_discount: lead.extra_discount } as any, []);
   return inv.total > 0 ? inv.total : total;
 };
+// The same discount on a quote as the customer and the mechanic see it (track page, job page, quote email): a discount line, GST on what is left, and the balance after the fee already paid. No discount: the quote as it is.
+export const discountedQuote = (q: any, lead: any): any => {
+  if (!q) return q;
+  if (!(Number(lead?.coupon_discount) > 0 || Number(lead?.extra_discount) > 0) || !Array.isArray(q.lines) || !q.lines.length) return { ...q, discount: 0 };
+  const inv = buildInvoice({ ref: '', name: '', phone: '', created_at: lead.created_at, invoice_override: { basis: 'excl', rate: Number(q.gst_rate) || 18, lines: q.lines }, coupon_discount: lead.coupon_discount, extra_discount: lead.extra_discount } as any, []);
+  if (!(inv.total > 0)) return { ...q, discount: 0 };
+  return { ...q, discount: inv.discount, gst: r2(inv.cgst + inv.sgst), total: inv.total, balance: Math.max(0, r2(inv.total - r2(q.fee_credit))) };
+};
 // Bill for the lead: the approved quote total, else the saved invoice, else the one built from the booking (caller passes a builder).
 export async function dueFor(db: any, lead: any, build: () => Promise<number>): Promise<{ bill: number; feePaid: number; due: number }> {
   const { data: q } = await db.from('job_quotes').select('total,lines,gst_rate').eq('lead_id', lead.id).eq('status', 'approved').order('version', { ascending: false }).limit(1).maybeSingle();

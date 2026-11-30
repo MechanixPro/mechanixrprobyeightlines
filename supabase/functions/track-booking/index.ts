@@ -8,8 +8,9 @@ import { cleanLookup, trackView, journeyView } from '../_shared/track.ts';
 import { customerView, isComplete } from '../_shared/pro-check.ts';
 import { refFilter } from '../_shared/booking-id.ts';
 import { doorState } from '../_shared/handover.ts';
+import { discountedQuote } from '../_shared/collect-payment.ts';
 
-const COLS = 'id,booking_id,status,phone,area,pincode,address,service_id,preferred_date,preferred_slot,preferred_time,est_total,bike_id,mechanic_id,confirm_fee,confirm_paid_at,visit_stage,job_place,vehicle,lat,lng,delivery_stage,ready_at,delivered_at,closed_at,cancel_kind,cancelled_at,refund_due';
+const COLS = 'id,booking_id,status,phone,area,pincode,address,service_id,preferred_date,preferred_slot,preferred_time,est_total,bike_id,mechanic_id,confirm_fee,confirm_paid_at,visit_stage,job_place,vehicle,lat,lng,delivery_stage,ready_at,delivered_at,closed_at,cancel_kind,cancelled_at,refund_due,coupon_discount,extra_discount';
 const NOT_FOUND = 'We could not find that booking. Check the reference and the number you booked with.';
 
 Deno.serve(async (req) => {
@@ -57,7 +58,7 @@ Deno.serve(async (req) => {
     service: (svc.data as { name?: string } | null)?.name ?? null,
     bike: b ? [b.brand && b.brand !== 'Other' ? b.brand : '', b.model].filter(Boolean).join(' ') : null, nick: b?.nickname ?? null,
     mechanic: (mech.data as { name?: string } | null)?.name ?? null, certified: (mech.data as { certified?: boolean } | null)?.certified,
-    doorVerified, secret, vehicle: lead.vehicle, quote: quote.data ? { ...(quote.data as any), expired: (quote.data as any).status === 'sent' && !!(quote.data as any).valid_until && Date.parse((quote.data as any).valid_until) < Date.now() } as any : null, garage: (garage.data as { status?: string } | null)?.status ?? null, refunds: (refunds.data ?? []) as any,
+    doorVerified, secret, vehicle: lead.vehicle, quote: quote.data ? { ...discountedQuote(quote.data, lead), expired: (quote.data as any).status === 'sent' && !!(quote.data as any).valid_until && Date.parse((quote.data as any).valid_until) < Date.now() } as any : null, garage: (garage.data as { status?: string } | null)?.status ?? null, refunds: (refunds.data ?? []) as any,
   });
   if (!token) return json(req, out);
   // After payment: the pieces only the holder of the private link gets (see journeyView).

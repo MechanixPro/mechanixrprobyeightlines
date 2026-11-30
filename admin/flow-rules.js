@@ -13,6 +13,8 @@ export const confirmPaid = (l) => !!l && l.confirm_fee != null && !!l.confirm_pa
 export const paidManually = (l) => !!l && l.confirm_fee == null && !['lost', 'junk'].includes(l.status) && (['paid', 'scheduled', 'completed'].includes(l.status) || Number(l.paid_amount) > 0);
 /** Paid for the purposes of the flow screens: the online confirmation fee, or money the desk recorded on a booking made by hand. */
 export const flowPaid = (l) => confirmPaid(l) || paidManually(l);
+/** Whether a payment link or "pay" prompt still makes sense. A booking the desk marked paid with no amount recorded is settled; one with a part payment still owes the rest of the invoice total. Anything not paid yet is open. */
+export const balanceOpen = (l, total) => !flowPaid(l) || (Number(l.paid_amount) > 0 && Number(total) > Number(l.paid_amount) + 0.5);
 /** The badge in lead views: "Paid ₹49" or "Unpaid ₹49". null for a lead with no confirmation fee. */
 export function paidBadge(l) {
   if (!l || l.confirm_fee == null) return null;
