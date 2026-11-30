@@ -294,7 +294,7 @@ document.addEventListener('click', (e) => {
   const pf = e.target.closest('[data-pill]'); if (pf) { S.status = pf.dataset.pill; render(); return; }
   const dt = e.target.closest('[data-dt]'); if (dt) { S.dt = dt.dataset.dt; document.querySelectorAll('.dpanel').forEach((p) => { p.hidden = p.id !== 'dt-' + S.dt; }); document.querySelectorAll('[data-dt]').forEach((b) => b.setAttribute('aria-selected', b.dataset.dt === S.dt)); return; }
   const gb = e.target.closest('[data-group]'); if (gb) { const g = gb.dataset.group; S.tab = S.lastTab[g] || firstTab(g); syncNav(); render(); return; }
-  const t = e.target.closest('#side [data-tab]'); if (t) { S.tab = t.dataset.tab; syncNav(); render(); return; }
+  const t = e.target.closest('#side [data-tab], #subbar [data-tab]'); if (t) { S.tab = t.dataset.tab; syncNav(); render(); return; }
   const r = e.target.closest('[data-lead]'); if (r && (r.classList.contains('inv-tr') || r.classList.contains('inv-row'))) return; if (r) { if (S.selMode) { const id = r.dataset.lead; if (S.sel.has(id)) S.sel.delete(id); else S.sel.add(id); render(); } else openLead(r.dataset.lead); return; }
   const bt = e.target.closest('[data-btab]'); if (bt) { S.bt = bt.dataset.btab; render(); return; }
   const bm = e.target.closest('[data-bmore]'); if (bm) { const k = bm.dataset.bmore; S.bshown = { ...(S.bshown || {}), [k]: ((S.bshown || {})[k] || 20) + 20 }; render(); return; }
@@ -366,6 +366,9 @@ function syncNav() {
   const gb = document.querySelector('[data-tab=garages]'); if (gb) gb.hidden = !['owner', 'admin'].includes(S.me?.role);
   const kb = document.querySelector('[data-tab=kyc]'); if (kb) kb.hidden = !['owner', 'admin'].includes(S.me?.role);   // owner and admin only
   const ga = document.querySelector('[data-tab=garageapp]'); if (ga) ga.hidden = !['owner', 'admin'].includes(S.me?.role);   // owner and admin (settlement amounts stay owner only)
+  // the pages of this section as a row under the top bar (desktop shows it instead of the menu's sub-list)
+  { const bar = document.getElementById('subbar'), sub = document.querySelector(`[data-sub="${g}"]`);
+    if (bar && sub) { bar.textContent = ''; [...sub.querySelectorAll('[data-tab]')].filter((b) => !b.hidden).forEach((b) => { const c = b.cloneNode(true); c.hidden = false; bar.appendChild(c); }); bar.hidden = !bar.children.length; } }
   const bd = navBadges({ leads: S.leads, issues: S.issues });
   bd.paidOpen = paidNeedsMechanic(S.leads).length; bd.kyc = S.kycWaiting || 0;
   kycBadgeLoad();

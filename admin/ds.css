@@ -555,3 +555,41 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:var(-
 /* small breadcrumb above the page title (set by Admin on #view), as in the reference */
 #view[data-crumb]::before{content:attr(data-crumb);display:block;margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text3)}
 #view>h1{margin-bottom:12px}
+
+/* ===== exact-match layer (client references, 2026-12-01): icon rail, page sub-tabs, one metrics panel, light titles, pill buttons ===== */
+#view h1,.mx-page-head h1,.view-head h1{font-weight:400;letter-spacing:-.03em;font-size:30px}
+.btn{border-radius:var(--radius-pill)}
+/* metrics: ONE bordered panel with hairline dividers, as in the reference */
+.kpis,.stat-row{gap:0;background:var(--surface);border:var(--bw) solid var(--border);border-radius:var(--radius);overflow:hidden}
+.kpi,.stat,.mx-kpi{background:transparent;border:0;border-radius:0;box-shadow:0 0 0 .5px var(--border);min-height:96px}
+button.stat.clickable:hover,button.kpi:hover{background:var(--surface2);border-color:transparent}
+.rail-logo,.subbar{display:none}
+@media(min-width:900px){
+  /* top bar: no brand text (the logo sits on the rail), search and account on the right, no bar under it */
+  body.admin .top{background:transparent;border-bottom:0;grid-template-columns:minmax(0,1fr) minmax(0,360px) auto;grid-template-areas:". search who"}
+  body.admin .top .brand{display:none}
+  /* icon rail */
+  body.admin .shell-body{grid-template-columns:64px minmax(0,1fr)}
+  body.admin .side{background:#F1F0EC;border-right:var(--bw) solid var(--border);top:0;height:100vh;z-index:5}
+  body.admin .rail-logo{display:grid;place-items:center;width:40px;height:40px;margin:14px auto 8px;border-radius:12px;background:var(--surface);border:var(--bw) solid var(--border)}
+  body.admin .side nav{padding:8px 0;gap:6px;align-items:center}
+  body.admin .side .grp{position:relative;width:100%;display:flex;justify-content:center}
+  body.admin .side .grp .sub{display:none}
+  body.admin .side .grp>button[data-group]{position:relative;width:44px;height:44px;min-height:44px;padding:0;justify-content:center;border-radius:12px;color:var(--text2)}
+  body.admin .side .grp>button[data-group]::after{display:none}
+  body.admin .side .grp>button[data-group] .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  body.admin .side .grp>button[data-group][aria-current=page]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(20,22,28,.12)}
+  body.admin .side .grp>button[data-group] .badge{position:absolute;top:2px;right:0;margin:0;min-width:16px;height:16px;padding:0 4px;font-size:10px}
+  body.admin .side .grp>button[data-group] .badge+.badge{top:auto;bottom:2px}
+  body.admin .side .grp>button[data-group]:hover{background:var(--surface3)}
+  body.admin .side .grp>button[data-group][aria-current=page]:hover{background:var(--surface)}
+  /* the pages of the open section, as a row of chips under the top bar */
+  body.admin .subbar{display:flex;gap:6px;flex-wrap:wrap;padding:0 0 var(--s3);max-width:var(--page-max);margin:0 auto}
+  body.admin .subbar[hidden]{display:none}
+  body.admin .subbar button{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:var(--bw) solid var(--border);border-radius:var(--radius-pill);background:var(--surface);color:var(--text2);font:600 13px/1 var(--font);cursor:pointer;transition:background var(--t-fast),color var(--t-fast),border-color var(--t-fast)}
+  body.admin .subbar button:hover{background:var(--surface3)}
+  body.admin .subbar button[aria-current=page]{background:#14161C;border-color:#14161C;color:#fff}
+}
+@media(max-width:899px){body.admin .rail-logo,body.admin .subbar{display:none}}
+button.kpi,.kpi.kpi-btn,button.stat{border:0;outline:0;background:transparent;box-shadow:0 0 0 .5px var(--border)}
+button.kpi:focus-visible,button.stat:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}

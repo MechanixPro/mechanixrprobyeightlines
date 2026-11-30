@@ -45,7 +45,7 @@ test('a hidden section row and an empty badge really disappear (the display rule
 test('only the sidebar buttons switch the page, so the Partner KYC inner tabs cannot break the view', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../admin/admin.js', import.meta.url), 'utf8');
-  assert.match(src, /closest\('#side \[data-tab\]'\)/);
+  assert.match(src, /closest\('#side \[data-tab\], #subbar \[data-tab\]'\)/);   // the menu and the page chips under the top bar; never a bare [data-tab]
   assert.doesNotMatch(src, /e\.target\.closest\('\[data-tab\]'\)/);
 });
 
