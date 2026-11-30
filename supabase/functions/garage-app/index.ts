@@ -319,8 +319,10 @@ Deno.serve(async (req) => {
     // The quote as the team has it now (what the customer sees, with any change the team made), and what is still to be paid on the booking. Own job only.
     const { data: qrows } = await db.from('job_quotes').select('version,status,lines,subtotal,gst,total,eta_text,decided_at,created_at').eq('lead_id', a.lead_id).neq('status', 'superseded').order('version', { ascending: false }).limit(3);
     const quoteView = garageQuoteView(qrows ?? []);
+    const bookedRaw = await rpc('booked_lines_by_id', { p_lead: a.lead_id });
+    const booked = (Array.isArray(bookedRaw) ? bookedRaw : []).slice(0, 10).map((x: any) => ({ kind: 'other', name: String(x?.name ?? '').slice(0, 80), amount: Number(x?.amount) || 0 })).filter((x: any) => x.name && x.amount > 0);
     const money = { bill: dd ? Math.round(dd.bill * 100) / 100 : null, paid: dd ? Math.round(Math.max(0, dd.bill - dd.due) * 100) / 100 : null, due: dd ? Math.round(dd.due * 100) / 100 : null };
-    return json(req, { ok: true, job: { ...garageJobDetail(raw, contact), quote_view: quoteView, money, contact_limited: limited, code, code_needed: codeNeeded, receiving: { done: !!receiving.done || (!!a.received_at && Date.parse(a.received_at) < RECEIVING_FROM), odometer_km: receiving.odometer_km ?? null, damage: receiving.damage ? String(receiving.damage).slice(0, 300) : null },
+    return json(req, { ok: true, job: { ...garageJobDetail(raw, contact), quote_view: quoteView, booked_lines: booked, money, contact_limited: limited, code, code_needed: codeNeeded, receiving: { done: !!receiving.done || (!!a.received_at && Date.parse(a.received_at) < RECEIVING_FROM), odometer_km: receiving.odometer_km ?? null, damage: receiving.damage ? String(receiving.damage).slice(0, 300) : null },
       pay: { inspect_first: (cf as any)?.inspect_first === true, paid: !!(cf as any)?.final_paid_at || deskPaid, method: (cf as any)?.final_paid_method ?? (deskPaid ? 'desk' : null), amount: (cf as any)?.final_paid_amount ?? (deskPaid ? Number((cf as any)?.paid_amount) || null : null), arrived: isArrived(null, a.status), cash_available: cashAllowed({ arrived: isArrived(null, a.status), inspectFirst: (cf as any)?.inspect_first === true }) } } });
   }
 
@@ -472,7 +474,12 @@ Deno.serve(async (req) => {
     if (!a) return json(req, { error: 'This job is not available.' }, 404);
     const { data: e } = await db.from('garage_estimates').select('id,status,lines,notes,hours,return_day').eq('id', eid).eq('assignment_id', a.id).maybeSingle();
     if (!e) return json(req, { error: 'Estimate not found.' }, 404);
-    const v = estimateView(e as any);
+    let v = estimateView(e as any);
+    if (v.status === 'converted' || v.status === 'approved') {   // the words the team corrected and the customer saw, not the first draft
+      const { data: qs } = await db.from('job_quotes').select('version,status,lines,subtotal,gst,total').eq('lead_id', a.lead_id).neq('status', 'superseded').neq('status', 'draft').order('version', { ascending: false }).limit(1);
+      const qv = garageQuoteView(qs ?? []);
+      if (qv && qv.lines.length) v = { ...v, lines: qv.lines as any, subtotal: qv.subtotal ?? v.subtotal, gst: qv.gst ?? v.gst, total: qv.total ?? v.total };
+    }
     const { data: lead } = await db.from('leads').select('id,ref,name,booking_id,vehicle,bike_id,service_id').eq('id', a.lead_id).maybeSingle();
     const att = await estimateAttachment(db, lead, { lines: v.lines, subtotal: v.subtotal, gst: v.gst, total: v.total, hours: v.hours, day: v.return_day, notes: v.notes }, garageName, 1);
     if (!att || !att[0]) return json(req, { error: 'Could not make the PDF. Please try again.' }, 500);

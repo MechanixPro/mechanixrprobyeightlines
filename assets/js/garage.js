@@ -608,7 +608,11 @@
 
 
     /* ---------- estimate ---------- */
-    function estStatusText(e) { return { draft: 'Draft', submitted: 'With the Mechanix Pro team for review', converted: 'Accepted. Mechanix Pro will send the quote to the customer', approved: 'Accepted', rejected: 'Not accepted' }[e.status] || e.status; }
+    function estStatusText(e, j) {
+      var q = j && j.quote_view;
+      if ((e.status === 'converted' || e.status === 'approved') && q) return q.status === 'approved' ? 'Approved by the customer' : q.status === 'declined' ? 'Declined by the customer' : q.status === 'sent' ? 'Accepted by Mechanix Pro, waiting for the customer' : 'Accepted by Mechanix Pro, the quote is being prepared';
+      return { draft: 'Draft', submitted: 'With the Mechanix Pro team for review', converted: 'Accepted by Mechanix Pro', approved: 'Accepted', rejected: 'Not accepted' }[e.status] || e.status;
+    }
     var KIND_TXT = { parts: 'Parts', labour: 'Labour', other: 'Other' };
     /** What the team changed: the quote's lines compared with the garage's own latest estimate. Returns a short list of plain sentences. */
     function quoteChanges(est, q) {
@@ -647,8 +651,10 @@
       if (j.money && j.money.bill) kids.push(el('dl', { class: 'g-tot', id: 'gJobMoney' }, [el('div', {}, [el('dt', { text: 'Customer bill' }), el('dd', { text: money(j.money.bill) })]), el('div', {}, [el('dt', { text: 'Paid so far' }), el('dd', { text: money(j.money.paid) })]), el('div', { class: 'g-t' }, [el('dt', { text: 'Pending from customer' }), el('dd', { text: money(j.money.due) })])]));
       var qb = quoteBlock(j); if (qb) kids.push(qb);
       list.forEach(function (e) {
-        kids.push(el('div', { class: 'g-est g-est-' + e.status }, [el('b', { text: estStatusText(e) }), el('ul', { class: 'g-lines' }, e.lines.map(function (l) { return el('li', {}, [el('span', { text: l.name }), el('span', { text: money(l.amount) })]); })),
-          totalsBlock(e), e.review_note ? el('p', { class: 'g-quote', text: 'Note from Mechanix Pro: ' + e.review_note }) : null,
+        var settled = e.status === 'converted' || e.status === 'approved';   // the quote above is the current, corrected version: the garage's first draft is not repeated
+        kids.push(el('div', { class: 'g-est g-est-' + e.status }, [el('b', { text: estStatusText(e, j) }),
+          settled ? null : el('ul', { class: 'g-lines' }, e.lines.map(function (l) { return el('li', {}, [el('span', { text: l.name }), el('span', { text: money(l.amount) })]); })),
+          settled ? null : totalsBlock(e), e.review_note ? el('p', { class: 'g-quote', text: 'Note from Mechanix Pro: ' + e.review_note }) : null,
           el('button', { class: 'g-btn g-btn-ghost', type: 'button', id: 'gEstPdf' + e.id.slice(0, 6), text: 'Download estimate PDF', onclick: function (ev) { downloadEstimate(j, e, ev.currentTarget); } })]));
       });
       var hasPast = list.some(function (e) { return e.status === 'converted' || e.status === 'approved'; }) || (j.quote_view && j.quote_view.lines && j.quote_view.lines.length);
@@ -670,8 +676,13 @@
       });
     }
     function totalsBlock(t) { return el('dl', { class: 'g-tot' }, [el('div', {}, [el('dt', { text: 'Subtotal' }), el('dd', { text: money(t.subtotal) })]), el('div', {}, [el('dt', { text: 'GST 18%' }), el('dd', { text: money(t.gst) })]), el('div', { class: 'g-tot-all' }, [el('dt', { text: 'Total' }), el('dd', { text: money(t.total) })])]); }
+    /** First estimate: start with the service the customer booked, at its price, so the total already includes it. The garage adds parts and labour below. */
+    function bookedSeed(j) {
+      var rows = (j.booked_lines || []).map(function (l) { return { kind: l.kind || 'other', name: l.name, amount: l.amount }; });
+      rows.push({ kind: 'parts', name: '', amount: '' }); return rows;
+    }
     function estimateForm(j) {
-      var st = S.draft || (S.draft = { lines: [{ kind: 'parts', name: '', amount: '' }], mode: 'hours', hours: '', day: '', notes: '' });
+      var st = S.draft || (S.draft = { lines: bookedSeed(j), mode: 'hours', hours: '', day: '', notes: '' });
       var host = el('form', { class: 'g-form', id: 'gEstForm', novalidate: true }), tot = el('div', { id: 'gEstTot' }), msg = el('div', { id: 'gEstMsg', 'aria-live': 'polite' });
       function sums() { clear(tot); tot.appendChild(totalsBlock(totals(st.lines))); }
       function draw() {

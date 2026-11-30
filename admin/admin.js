@@ -88,6 +88,7 @@ const fee = (id, d) => S.services.find((x) => x.id === id)?.price ?? d;
 // New customers pay the small slot fee; a phone with an earlier completed job pays the checkup and quote fee.
 const slotFeeFor = (l) => (S.leads.some((x) => x.phone === l.phone && x.id !== l.id && x.status === 'completed') ? fee('advance', 349) : fee('newfee', 99));
 const isOwner = () => S.me?.role === 'owner';
+const canPrice = () => isOwner() || S.limits?.edit_partner_pricing === true;   // the owner, or someone the owner ticked 'Edit package and partner prices'
 const canDelete = () => ['owner', 'admin'].includes(S.me?.role);   // any admin can delete a booking
 // A mechanic who became a garage (same phone number) is the same partner: their jobs, invoices and ledger count under the garage. Nothing in the history is rewritten.
 // A mechanic who is also a garage is ONE partner: by the saved link, else by the same mobile number (last 10 digits).
@@ -156,6 +157,10 @@ async function boot() {
   const { data: me } = await sb.from('admins').select('user_id,name,role').eq('user_id', user.id).maybeSingle();
   if (!me) { $('#loginErr').textContent = 'This account is not an admin. Ask the owner to add you.'; await sb.auth.signOut(); return; }
   S.me = me;
+  // Boxes the owner set in the desk Team tab. Money and Invoices are hidden only when switched off; price editing opens only when switched on. The database enforces price writes.
+  try { S.limits = (await adminRpc('admin_limits')) || {}; } catch (e) { S.limits = {}; }
+  { const hide = new Set([...(S.limits.view_money === false ? ['sales', 'mechledger', 'conversion', 'reports'] : []), ...(S.limits.manage_invoices === false ? ['invoices'] : [])]);
+    if (hide.size) for (const g of GROUPS) g.tabs = g.tabs.filter((t) => !hide.has(t[0])); }
   $('#login').hidden = true; $('#view').hidden = false; $('#tabs').hidden = false; $('#whoBox').hidden = false; $('#gsearch').hidden = false; $('#bottombar').hidden = false; document.body.classList.add('authed');
   $('#who').textContent = (me.name || 'Admin') + ' · ' + (me.role === 'owner' ? 'Owner' : 'Admin'); $('#avatar').textContent = initials(me.name || 'Admin');
   shell ||= initShell({ jumps: [['today', 'Today', () => goGroup('today')], ['enquiries', 'Enquiries', () => goGroup('enquiries')], ['bookings', 'Bookings', () => goGroup('bookings')], ['money', 'Money', () => goGroup('money')]] });
@@ -1973,7 +1978,7 @@ const ACT = {
     const changes = [...document.querySelectorAll('#tierCard [data-tier]')].map((i) => ({ id: i.dataset.tier, was: Number(i.dataset.was), price: parseInt(i.value, 10) })).filter((c) => c.price !== c.was);
     if (!changes.length) return toast('No price was changed');
     if (changes.some((c) => !(c.price >= 0 && c.price <= 100000))) return toast('Check the prices: each must be a whole number from 0 to 1,00,000');
-    for (const c of changes) { const { error } = await sb.from('services').update({ price: c.price }).eq('id', c.id); if (error) return toast(isOwner() ? error.message : 'Only the owner can change prices'); }
+    for (const c of changes) { const { error } = await sb.from('services').update({ price: c.price }).eq('id', c.id); if (error) return toast(canPrice() ? error.message : 'Only the owner can change prices'); }
     await audit('tier_prices_updated', { changes }); toast(changes.length === 1 ? 'Price saved and live' : changes.length + ' prices saved and live'); await loadServices(); render();
   },
   async savePrice(btn) {
@@ -1981,7 +1986,7 @@ const ACT = {
     const upd = { name: $('[data-k=name]', tr).value.trim(), price: parseInt($('[data-k=price]', tr).value, 10), active: $('[data-k=active]', tr).checked };
     if (!upd.name || !(upd.price >= 0)) return toast('Check name and price');
     const { error } = await sb.from('services').update(upd).eq('id', id);
-    if (error) return toast(isOwner() ? error.message : 'Only the owner can change prices');
+    if (error) return toast(canPrice() ? error.message : 'Only the owner can change prices');
     await audit('price_updated', { id, ...upd }); toast('Price live on the website'); loadServices();
   },
   async saveAutoAssign() {
@@ -2004,17 +2009,17 @@ const ACT = {
 const gstOf = (price) => { const p = Number(price) || 0, g = Math.round(p * 18) / 100; return { gst: rupee2(g), total: rupee2(p + g) }; };
 function prices() { return pricesBase() + itemsCard(); }
 function tierMatrixCard() {
-  const rows = packageMatrix(S.services), dis = isOwner() ? '' : ' disabled', big = S.services.find((x) => x.id === 'bigbike');
+  const rows = packageMatrix(S.services), dis = canPrice() ? '' : ' disabled', big = S.services.find((x) => x.id === 'bigbike');
   if (!rows.length) return '';
   const cell = (row, fallback) => row ? `<td><input data-tier="${esc(row.id)}" data-was="${esc(row.price)}" inputmode="numeric" maxlength="6" value="${esc(row.price)}" aria-label="${esc(row.name)} price"${dis}></td>` : `<td class="muted tiny">${fallback}</td>`;
   const body = rows.map((r) => `<tr><td><b>${esc(r.name)}</b></td>${cell(r.std, '')}${cell(r.mid, 'Same as up to 149cc')}${r.big ? cell(r.big, '') : `<td class="muted tiny">${r.mid ? rupee(Number(r.mid.price) + (big ? Number(big.price) : 300)) : rupee(Number(r.std.price) + (big ? Number(big.price) : 300))} (150 to 250cc price plus the surcharge)</td>`}</tr>`).join('');
   return `<div class="card tbl" id="tierCard" style="margin-bottom:14px"><h3 style="margin:0 0 4px">Package prices by engine size</h3><p class="tiny muted" style="margin:0 0 10px">The price a customer or the team sees for a package follows the engine size picked in the booking. Prices are before GST. Basic, General and Full have one price per size; other services have one price.</p>
     <table class="ptable"><thead><tr><th>Package</th><th>Up to 149cc</th><th>150 to 250cc</th><th>251 to 500cc</th></tr></thead><tbody>${body}${big ? `<tr><td><b>${esc(big.name)}</b> <span class="tiny muted">(added when the large size has no price of its own)</span></td><td colspan="2">${'<input data-tier="bigbike" data-was="' + esc(big.price) + '" inputmode="numeric" maxlength="6" value="' + esc(big.price) + '" aria-label="Big bike surcharge"' + dis + '>'}</td><td></td></tr>` : ''}</tbody></table>
-    ${isOwner() ? '<div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" data-act="saveTierPrices">Save package prices</button></div>' : ''}</div>`;
+    ${canPrice() ? '<div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" data-act="saveTierPrices">Save package prices</button></div>' : ''}</div>`;
 }
 function pricesBase() {
-  return `<h1>Prices</h1><p class="muted">Prices are shown <b>before GST</b>. GST at 18% is added on the final invoice. Changes go live on the website and in AI replies immediately.${isOwner() ? '' : ' Only the owner can edit.'}</p>
-  ${tierMatrixCard()}<div class="card tbl"><table class="ptable"><thead><tr><th>Item</th><th>Type</th><th>Price ₹ (before GST)</th><th>GST 18%</th><th>With GST</th><th>Live</th><th></th></tr></thead><tbody>${S.services.map((s) => `<tr><td><input data-k="name" value="${esc(s.name)}" aria-label="Name"${isOwner() ? '' : ' disabled'}></td><td>${({ service: 'Service', addon: 'Add-on', fee: 'Fee' })[s.kind] ?? s.kind}</td><td><input data-k="price" inputmode="numeric" value="${s.price}" style="width:100px" aria-label="Price"${isOwner() ? '' : ' disabled'}></td><td class="gstc">${gstOf(s.price).gst}</td><td class="totc"><b>${gstOf(s.price).total}</b></td><td><input type="checkbox" data-k="active"${s.active ? ' checked' : ''} aria-label="Live"${isOwner() ? '' : ' disabled'}></td><td>${isOwner() ? `<button class="btn btn-ghost btn-sm" type="button" data-act="savePrice" data-id="${esc(s.id)}">Save</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+  return `<h1>Prices</h1><p class="muted">Prices are shown <b>before GST</b>. GST at 18% is added on the final invoice. Changes go live on the website and in AI replies immediately.${canPrice() ? '' : ' Only the owner can edit.'}</p>
+  ${tierMatrixCard()}<div class="card tbl"><table class="ptable"><thead><tr><th>Item</th><th>Type</th><th>Price ₹ (before GST)</th><th>GST 18%</th><th>With GST</th><th>Live</th><th></th></tr></thead><tbody>${S.services.map((s) => `<tr><td><input data-k="name" value="${esc(s.name)}" aria-label="Name"${canPrice() ? '' : ' disabled'}></td><td>${({ service: 'Service', addon: 'Add-on', fee: 'Fee' })[s.kind] ?? s.kind}</td><td><input data-k="price" inputmode="numeric" value="${s.price}" style="width:100px" aria-label="Price"${canPrice() ? '' : ' disabled'}></td><td class="gstc">${gstOf(s.price).gst}</td><td class="totc"><b>${gstOf(s.price).total}</b></td><td><input type="checkbox" data-k="active"${s.active ? ' checked' : ''} aria-label="Live"${canPrice() ? '' : ' disabled'}></td><td>${canPrice() ? `<button class="btn btn-ghost btn-sm" type="button" data-act="savePrice" data-id="${esc(s.id)}">Save</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
   ${isOwner() ? `<div class="card" style="margin-top:14px"><h3>Add an option</h3><p class="tiny muted" style="margin:0 0 8px">A new service or add-on. It appears in the booking choices and on the website after the next site update. The price is before GST.</p>
     <div class="inv-adjust-row"><input id="np-name" maxlength="80" placeholder="Name, for example Chain set fitted" aria-label="Name"><select id="np-kind" aria-label="Type"><option value="service">Service</option><option value="addon">Add-on</option></select><input id="np-price" inputmode="numeric" maxlength="6" placeholder="Price ₹ before GST" aria-label="Price before GST"></div>
     <input id="np-desc" maxlength="160" placeholder="One line shown to customers (optional)" aria-label="Description" style="margin-top:8px"><div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" data-act="addPrice">Add option</button></div></div>` : ''}
