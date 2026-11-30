@@ -93,7 +93,8 @@ test('Dispatch has All, Today and Overdue, in Admin and Crew', () => {
 
 test('a garage can pay the company share through a Cashfree link, and it is recorded against the garage', () => {
   const f = src('supabase/functions/garage-pay-link/index.ts');
-  assert.match(f, /createCashfreeLink/); assert.match(f, /purpose: 'remittance', garage_id: g\.id/); assert.match(f, /from\('admins'\)/);
+  assert.match(f, /createCashfreeOrder/); assert.match(f, /hostedCheckoutUrl/); assert.doesNotMatch(f, /createCashfreeLink/);   // an order on the hosted page: no Payment Links API needed
+  assert.match(f, /purpose: 'remittance', garage_id: g\.id/); assert.match(f, /from\('admins'\)/);
   assert.match(src('supabase/functions/_shared/cashfree-settle.ts'), /purpose === 'remittance' \? await applyRemittance\(db, \{ \.\.\.p, mechanicId, garageId, offset \}\)/);   // never falls through to "booking paid"
   assert.match(src('supabase/functions/_shared/payment-effects.ts'), /garage_id: p\.garageId \|\| null/);
   const m = src('supabase/migrations/20270156000000_garage_remittance.sql');

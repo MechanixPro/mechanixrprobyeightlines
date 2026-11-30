@@ -44,7 +44,7 @@ async function cf(path: string, init: { method?: string; body?: unknown } = {}):
 }
 
 /* ---------- orders (Checkout) ---------- */
-export type OrderOpts = { leadId: string; ref: string; rupees: number; phone: string; email?: string | null; name?: string | null; note?: string; returnPath?: string; orderId?: string; now?: number };
+export type OrderOpts = { leadId: string; ref: string; rupees: number; phone: string; email?: string | null; name?: string | null; note?: string; returnPath?: string; orderId?: string; now?: number; tags?: Record<string, string>; expiryMinutes?: number };
 
 /** The body for POST /orders. The amount is in RUPEES (a decimal number), never paise. Pure, so it is tested without a network. */
 export function orderPayload(o: OrderOpts) {
@@ -59,8 +59,8 @@ export function orderPayload(o: OrderOpts) {
     order_id: o.orderId ?? newOrderId(o.ref), order_amount: amount, order_currency: 'INR', customer_details: cust,
     order_meta: { return_url: `${siteUrl()}${o.returnPath ?? '/pay/'}?cf_order={order_id}`, notify_url: webhookUrl() },
     order_note: String(o.note ?? 'Mechanix Pro booking').slice(0, 200),
-    order_tags: { lead_id: String(o.leadId), ref: String(o.ref) },
-    order_expiry_time: new Date(now + 60 * 60_000).toISOString(),
+    order_tags: { ...(o.tags ?? {}), lead_id: String(o.leadId), ref: String(o.ref) },   // extra tags (a garage company-share order says what it is for); lead_id and ref are always ours
+    order_expiry_time: new Date(now + (o.expiryMinutes ?? 60) * 60_000).toISOString(),
   };
 }
 
@@ -70,6 +70,9 @@ export async function createCashfreeOrder(o: OrderOpts): Promise<{ order_id: str
   if (!j?.payment_session_id || j.order_id !== body.order_id) throw new CashfreeError('Cashfree did not return a payment session');
   return { order_id: String(j.order_id), payment_session_id: String(j.payment_session_id), amount: body.order_amount };
 }
+/** A link the garage can open and pay from, made from a Cashfree ORDER (the same product the website checkout uses), so it needs no Payment Links API access.
+ *  Cashfree's hosted payment page for a session. The order's tags say what the payment is for; cashfree-webhook records it. */
+export const hostedCheckoutUrl = (sessionId: string): string => `https://${cashfreeMode() === 'sandbox' ? 'payments-test' : 'payments'}.cashfree.com/order/#${sessionId}`;
 export const getCashfreeOrder = (orderId: string) => cf(`/orders/${encodeURIComponent(orderId)}`);
 export const getCashfreeOrderPayments = async (orderId: string): Promise<any[]> => { const j = await cf(`/orders/${encodeURIComponent(orderId)}/payments`); return Array.isArray(j) ? j : []; };
 export const getCashfreeLink = (linkId: string) => cf(`/links/${encodeURIComponent(linkId)}`);

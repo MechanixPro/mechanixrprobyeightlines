@@ -18,6 +18,7 @@ export async function settleCashfreeOrder(db: any, orderId: string, via: string,
 
   // Who is this for? A checkout order carries the booking in its tags; a Payment Link order carries our link id and the booking is in the link's notes.
   let leadId = c.tags.lead_id ?? '', purpose = 'booking', mechanicId = '', garageId = '', offset = 0, via2 = via;
+  if (leadId && c.tags.purpose === 'remittance') { purpose = 'remittance'; mechanicId = String(c.tags.mechanic_id ?? ''); garageId = String(c.tags.garage_id ?? ''); offset = Number(c.tags.offset ?? 0) || 0; }   // a company-share ORDER (the garage's link): the tags say what it is for
   if (!leadId && c.tags.link_id) {
     if (!isOurLinkId(c.tags.link_id)) return { kind: 'ignored' };
     let link: any;

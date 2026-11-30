@@ -341,3 +341,32 @@ test('a NET garage link: the garage pays what it owes minus what Mechanix Pro ow
   const a = jobAccountOwn({ invoice: inv, entries, now: Date.parse('2026-11-30T08:00:00Z') });
   assert.ok(a.remitDue < 0.01 && a.payoutDue < 0.01, `remitDue ${a.remitDue} payoutDue ${a.payoutDue}`);
 });
+
+test('a garage link made from a Cashfree ORDER (no Payment Links API): hosted page URL, tags carry the garage and set-off, and the payment is a remittance only', async () => {
+  const { jobAccountOwn } = await import('../admin/ledger.js');
+  setEnv({ CASHFREE_APP_ID: 'A', CASHFREE_SECRET_KEY: SECRET, CASHFREE_ENV: 'production' });
+  let sent = null;
+  globalThis.fetch = async (url, init) => { sent = { url: String(url), body: JSON.parse(init.body) }; return new Response(JSON.stringify({ order_id: sent.body.order_id, payment_session_id: 'session_abc-123_XYZ', order_status: 'ACTIVE' }), { status: 200 }); };
+  const o = await cf.createCashfreeOrder({ leadId: 'lead-1', ref: 'MP-ABC123', rupees: 4944.25, phone: '9876543210', name: 'SSK Bike Point', note: 'Company share for booking MP-26-27-0152', returnPath: '/', expiryMinutes: 3 * 24 * 60, tags: { purpose: 'remittance', garage_id: 'garage-1', offset: '30.7' } });
+  assert.match(sent.url, /\/pg\/orders$/); assert.equal(sent.body.order_amount, 4944.25);
+  assert.deepEqual(sent.body.order_tags, { purpose: 'remittance', garage_id: 'garage-1', offset: '30.7', lead_id: 'lead-1', ref: 'MP-ABC123' });
+  const ttl = Date.parse(sent.body.order_expiry_time) - Date.now(); assert.ok(ttl > 71 * 3600e3 && ttl <= 72 * 3600e3 + 5000, 'three days to pay');
+  assert.equal(cf.hostedCheckoutUrl(o.payment_session_id), 'https://payments.cashfree.com/order/#session_abc-123_XYZ');
+  const CFO = o.order_id;
+  globalThis.fetch = async (url) => { const u = String(url);
+    if (u.endsWith('/orders/' + CFO + '/payments')) return new Response(JSON.stringify([{ cf_payment_id: 9100, payment_status: 'SUCCESS', payment_amount: 4944.25, payment_currency: 'INR' }]), { status: 200 });
+    if (u.endsWith('/orders/' + CFO)) return new Response(JSON.stringify({ order_id: CFO, order_amount: 4944.25, order_currency: 'INR', order_tags: sent.body.order_tags }), { status: 200 });
+    throw new Error('unexpected ' + u); };
+  const db = fakeDb(), d = deps();
+  const r = await settleCashfreeOrder(db, CFO, 'webhook', d);
+  assert.equal(r.kind, 'paid'); assert.equal(r.purpose, 'remittance');
+  assert.equal(db.t.ledger.length, 3); assert.ok(db.t.ledger.every((e) => e.garage_id === 'garage-1' && e.mechanic_id === null && e.lead_id === 'lead-1'));
+  assert.equal(db.t.ledger.filter((e) => e.entry_type === 'remittance').reduce((t, e) => t + e.amount, 0), 4974.95); assert.equal(db.t.ledger.filter((e) => e.entry_type === 'payout')[0].amount, 30.7);
+  assert.equal(db.t.leads['lead-1'].status, 'payment_sent', 'the booking is untouched'); assert.equal(d.log.msgs, 0, 'no slot-confirmed message');
+  assert.equal((await settleCashfreeOrder(db, CFO, 'webhook', d)).effect.already, true); assert.equal(db.t.ledger.length, 3);
+  // a normal booking order is still a booking payment (no purpose tag)
+  globalThis.fetch = async (url) => { const u = String(url); const tags = { lead_id: 'lead-1', ref: 'MP-ABC123' };
+    if (u.endsWith('/payments')) return new Response(JSON.stringify([{ cf_payment_id: 9101, payment_status: 'SUCCESS', payment_amount: 69, payment_currency: 'INR' }]), { status: 200 });
+    return new Response(JSON.stringify({ order_id: 'mxp_booking1', order_amount: 69, order_currency: 'INR', order_tags: tags }), { status: 200 }); };
+  const db2 = fakeDb(); const r2 = await settleCashfreeOrder(db2, 'mxp_booking1', 'webhook', deps()); assert.notEqual(r2.purpose, 'remittance');
+});
