@@ -99,3 +99,11 @@ test('a garage can pay the company share through a Cashfree link, and it is reco
   const m = src('supabase/migrations/20270156000000_garage_remittance.sql');
   assert.match(m, /add column if not exists garage_id/); assert.match(m, /mechanic_id is not null or garage_id is not null/);
 });
+
+test('the payment link message carries the full commission details, and the card can make a PDF and send the link', () => {
+  const a = src('admin/admin.js');
+  assert.match(a, /function partnerStatement\(l\)/); assert.match(a, /function statementPdf\(l\)/);
+  assert.match(a, /const stG = partnerStatement\(l\), tailG =/);
+  assert.match(a, /data-act="statementPdf"/); assert.match(a, /Send payment link with these details/);
+  assert.match(a, /l\.garage_mobile, shareHref/);   // the garage details go straight to the garage, not to a blank WhatsApp
+});

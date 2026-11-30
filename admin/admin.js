@@ -712,6 +712,25 @@ async function applyCommission(l, value, historyReason) {
 function commissionCard(l) {
   try { return commissionCardBody(l); } catch (e) { console.error('commissionCard', e); return '<div class="card" style="margin-top:12px"><h3>Commission &amp; Revenue Sharing</h3><p class="small muted" style="margin:0">Could not work out the split for this booking.</p></div>'; }
 }
+/** The commission and sharing details for a booking (the same lines as the Commission card), as WhatsApp text and as a printable page, for the mechanic or garage. */
+function partnerStatement(l) {
+  const f = cmFacts(l); if (!f) return null;
+  const { party, sp, rate, total, acct: a } = f;
+  const job = { ref: bid(l), date: new Date(l.completed_at || l.paid_at || l.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), place: rate.place, service: sp.base, gst: sp.gst, total, pct: sp.pct, adjust: sp.adjust, adjustNote: l.commission_note || '', earnings: sp.earnings, company: sp.company, collected: a.collected, byChannel: a.byChannel, remitDue: a.remitDue, payoutDue: a.payoutDue };
+  const phone = party.kind === 'garage' ? l.garage_mobile : (S.mechanics.find((m) => m.id === party.id) || {}).phone;
+  return { party, f, job, phone, text: payoutShareText({ mechanicName: party.name, job }) };
+}
+function statementPdf(l) {
+  const st = partnerStatement(l); if (!st) return toast('Assign a mechanic or garage first');
+  const { party, f, job } = st, { sp, rate, total, acct: a } = f, who = party.kind === 'garage' ? 'Garage' : 'Mechanic', earnPct = sp.base ? Math.round((sp.earnings / sp.base) * 100) : 0;
+  const rows = [['Booking', job.ref], ['Date', job.date], ['Customer invoice total', rupee2(total)], ['Service amount (before GST)', rupee2(sp.base)], ['GST kept aside', rupee2(sp.gst || 0)], ['Commission percentage', (100 - earnPct) + '% for Mechanix Pro, ' + who.toLowerCase() + ' ' + earnPct + '%'],
+    ['Mechanix Pro commission', rupee2(sp.company)], [party.name + ' earns', rupee2(sp.earnings)], ['Collected by Mechanix Pro', rupee2(a.byChannel.company_manual + a.byChannel.company_portal)], ['Collected by the ' + who.toLowerCase(), rupee2(a.byChannel.mechanic)],
+    [who + ' must pay Mechanix Pro', rupee2(a.remitDue)], ['Mechanix Pro must pay the ' + who.toLowerCase(), rupee2(a.payoutDue)]];
+  const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to get the PDF');
+  w.document.write('<!doctype html><meta charset="utf-8"><title>Statement ' + esc(job.ref) + '</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;color:#111}h1{font-size:20px;margin:0}p{color:#555;margin:2px 0 18px}table{width:100%;border-collapse:collapse}td{padding:9px 6px;border-bottom:1px solid #ddd}td:last-child{text-align:right;font-weight:600}.f{margin-top:22px;font-size:12px;color:#666}</style><h1>Mechanix Pro: commission and sharing statement</h1><p>' + esc(party.name) + ' · ' + esc(who) + '</p><table>' + rows.map(([k, v]) => '<tr><td>' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join('') + '</table><p class="f">Amounts in rupees. Commission is worked out on the service amount before GST. GST is not part of earnings or company share. Nova Ventures, Mechanix Pro.</p>');
+  w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch (e) { /* the page stays open to print by hand */ } }, 300);
+}
+
 function commissionCardBody(l) {
   const f = cmFacts(l);
   if (!f) return `<div class="card" style="margin-top:12px"><h3>Commission &amp; Revenue Sharing</h3><p class="small muted" style="margin:0">${cmParty(l) ? 'The split appears once the service is chosen and an invoice can be made.' : 'Assign a mechanic or a garage to see how the money is shared.'}</p></div>`;
@@ -721,7 +740,7 @@ function commissionCardBody(l) {
   const earnPct = sp.base ? Math.round((sp.earnings / sp.base) * 100) : 0;
   const basis = `${sp.pct}% of the service amount before GST${sp.adjust ? ` ${sp.adjust > 0 ? '+' : '−'} ${rupee2(Math.abs(sp.adjust))} adjustment` : ''} (${SRC[rate.source] || rate.source})`;
   const shareText = payoutShareText({ mechanicName: party.name, job: { ref: bid(l), date: new Date(l.completed_at || l.paid_at || l.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }), place: rate.place, service: sp.base, gst: sp.gst, total, pct: sp.pct, adjust: sp.adjust, adjustNote: l.commission_note || '', earnings: sp.earnings, company: sp.company, collected: a.collected, byChannel: a.byChannel, remitDue: a.remitDue, payoutDue: a.payoutDue } });
-  const ph = party.kind === 'mechanic' ? (S.mechanics.find((m) => m.id === party.id) || {}).phone : '', shareHref = ph ? waLink(ph, shareText) : 'https://wa.me/?text=' + encodeURIComponent(shareText);
+  const ph = party.kind === 'mechanic' ? (S.mechanics.find((m) => m.id === party.id) || {}).phone : l.garage_mobile, shareHref = ph ? waLink(ph, shareText) : 'https://wa.me/?text=' + encodeURIComponent(shareText);
   return `<div class="card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Commission &amp; Revenue Sharing</h3><span class="pill ${status[1]}">${status[0]}</span></div>
     <div class="split-bar" role="img" aria-label="${who} ${earnPct} percent, Mechanix Pro ${100 - earnPct} percent" style="margin-top:10px"><span class="sb-mech" style="width:${earnPct}%">${earnPct >= 14 ? earnPct + '%' : ''}</span><span class="sb-co" style="width:${100 - earnPct}%">${100 - earnPct >= 14 ? (100 - earnPct) + '%' : ''}</span></div>
     <dl class="kv" style="margin-top:10px">${row('Customer invoice total', '<b>' + rupee2(total) + '</b>')}${row('Service amount (before GST)', rupee2(sp.base) + (sp.gst ? ` <span class="tiny muted">+ GST ${rupee2(sp.gst)} kept aside</span>` : ''))}
@@ -730,7 +749,7 @@ function commissionCardBody(l) {
     ${row('Collected by Mechanix Pro', rupee2(a.byChannel.company_manual + a.byChannel.company_portal) + (a.byChannel.company_portal ? ` <span class="tiny muted">(${rupee2(a.byChannel.company_portal)} online)</span>` : ''))}${row('Collected by the ' + who.toLowerCase(), rupee2(a.byChannel.mechanic))}
     ${row(who + ' must pay Mechanix Pro', a.remitDue > 0.005 ? '<b>' + rupee2(a.remitDue) + '</b>' : rupee2(0))}${row('Mechanix Pro must pay the ' + who.toLowerCase(), a.payoutDue > 0.005 ? '<b>' + rupee2(a.payoutDue) + '</b>' : rupee2(0))}
     ${row('Settlement status', `<span class="pill ${status[1]}">${status[0]}</span>${a.remitAllocated || a.payoutAllocated ? ` <span class="tiny muted">already settled: ${rupee2(a.remitAllocated)} sent to us, ${rupee2(a.payoutAllocated)} paid out</span>` : ''}`)}</dl>
-    <div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${esc(shareHref)}">Share details on WhatsApp</a><button class="btn btn-ghost btn-sm" type="button" data-act="copyText" data-text="${esc(shareText)}">Copy details</button></div>
+    <div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn btn-wa btn-sm" target="_blank" rel="noopener" href="${esc(shareHref)}">Share details on WhatsApp</a><button class="btn btn-ghost btn-sm" type="button" data-act="copyText" data-text="${esc(shareText)}">Copy details</button><button class="btn btn-ghost btn-sm" type="button" data-act="statementPdf" data-id="${l.id}">Download PDF</button>${a.remitDue > 0.005 ? `<button class="btn btn-primary btn-sm" type="button" data-act="mechPayLink" data-amt="${Math.round(a.remitDue * 100) / 100}" data-id="${l.id}">Send payment link with these details</button>` : ''}</div>
     ${['owner', 'admin'].includes(S.me?.role) ? `<details class="cm-edit" style="margin-top:12px"><summary class="btn btn-primary btn-sm" style="display:inline-block">Edit commission</summary>
       <div class="inline-form" style="margin-top:10px"><p class="tiny muted" style="margin:0 0 6px">This changes only this booking. The two percentages always add up to 100. Amounts are worked out on the service amount before GST.</p>
         <label class="label" for="cc-co">Mechanix Pro commission (%)</label><input id="cc-co" inputmode="numeric" maxlength="3" value="${100 - sp.pct}">
@@ -1597,6 +1616,7 @@ const ACT = {
     const { data, error } = await sb.rpc('restore_invoice_ids', { p_ids: ids }); if (error) return toast('Could not restore: ' + error.message);
     await audit('invoice_restored', { ref: l.ref, copies: data }); S.icsel.clear(); toast('Restored'); await loadInvoices(); openLead(l.id, true); if (['sales', 'invoices', 'custbook'].includes(S.tab)) render();
   },
+  statementPdf(btn) { const l = S.leads.find((x) => x.id === btn.dataset.id); if (l) statementPdf(l); },
   async mechPayLink(btn) {
     const l = S.leads.find((x) => x.id === btn.dataset.id); if (!l) return;
     let m = S.mechanics.find((x) => x.id === l.mechanic_id);
@@ -1611,7 +1631,8 @@ const ACT = {
         const reason = (data && data.error) || (error?.context?.json ? (await error.context.json().catch(() => null))?.error : '') || (error && error.message) || '';
         if (error || !data || data.error) why = reason || 'try again'; else urlG = data.url;
       }
-      const text = `Hi ${g}, ${bkg(l)} is complete. The customer paid you at the garage, so the company share of ${rupee2(amtG)} is due to Mechanix Pro.` + (urlG ? `\n\nPlease pay it here:\n${urlG}` : ' Please pay it and reply with the payment reference.');
+      const stG = partnerStatement(l), tailG = urlG ? `\n\nPlease pay the company share ${rupee2(amtG)} here:\n${urlG}` : '\n\nPlease pay the company share and reply with the payment reference.';
+      const text = stG ? stG.text.replace(/\n\nMechanix Pro$/, '') + tailG + '\n\nMechanix Pro' : `Hi ${g}, ${bkg(l)} is complete. The customer paid you at the garage, so the company share of ${rupee2(amtG)} is due to Mechanix Pro.` + tailG;
       window.open(waLink(l.garage_mobile, text), '_blank', 'noopener');
       return toast(urlG ? 'Cashfree link made. WhatsApp is open with the message ready. When the garage pays, it is recorded here automatically.' : 'Could not make the Cashfree link (' + why + '). WhatsApp is open with a message asking the garage to pay and reply with the reference.');
     }
@@ -1624,13 +1645,14 @@ const ACT = {
       if (error || !data || data.error) return toast('Could not make the link: ' + ((data && data.error) || (error && error.message) || 'try again'));
       url = data.url;
     }
+    const st = partnerStatement(l);
     const first = String(m.name).split(' ')[0];
     const b = bikeOf(l), a = salesModel().accounts.find((x) => x.lead_id === l.id), when = [l.preferred_date ? new Date(l.preferred_date + 'T12:00:00+05:30').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '', l.preferred_slot && l.preferred_slot !== 'asap' ? l.preferred_slot : ''].filter(Boolean).join(' ');
     const line = (k, v) => (v ? `${k}: ${v}\n` : '');
     const text = `Hi ${first}, ${bkg(l)}${l.status === 'completed' ? ' is complete' : ' details'}.\n\n` + line('Customer', `${l.name} (${l.phone})`) + line('Vehicle', [b && b.reg_no ? String(b.reg_no).toUpperCase() : '', b ? [b.brand && b.brand !== 'Other' ? b.brand : '', b.model].filter(Boolean).join(' ') : ''].filter(Boolean).join(' · '))
       + line('Service', [svcName(l.service_id), ...(l.addons || []).map((x) => svcName(x))].filter(Boolean).join(' + ')) + line('Place', [l.area, l.address].filter(Boolean).join(', ')) + line('When', when)
       + line('Bill total', a ? rupee2(a.total) : '') + line('Customer paid', a ? rupee2(a.collected) : '') + line('Collected by you', a && a.byChannel.mechanic ? rupee2(a.byChannel.mechanic) : '')
-      + (url ? `\nPlease pay the company share ${rupee2(amt)} here:\n${url}` : '');
+      + (st ? '\n' + st.text.replace(/^Hi [^\n]*\n\n/, '').replace(/\n\nMechanix Pro$/, '') + '\n' : '') + (url ? `\nPlease pay the company share ${rupee2(amt)} here:\n${url}` : '');
     window.open(waLink(m.phone, text), '_blank', 'noopener'); toast(url ? 'Link made. WhatsApp is open with the message ready.' : 'WhatsApp is open with the job details.');
   },
   async warrantyCard(btn) {
