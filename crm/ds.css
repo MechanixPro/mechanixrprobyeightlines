@@ -469,57 +469,89 @@ h1 .count{vertical-align:middle;margin-left:var(--s2)}
 
 .facts span{display:block}
 
-/* ---------- 18. soft canvas skin (Crew and Admin). Look taken from the client's reference video: grey canvas, white 20px cards with no hard borders, big sans numbers,
-   pastel summary tiles, a dark pill nav with the ember accent. Values only: no markup depends on it. Section 1 is untouched (the phone apps mirror it). ---------- */
+/* ---------- 18. clean workspace skin (Crew and Admin). Look taken from the client's five reference videos (2026-12-01): warm off-white canvas, white panels with hairline borders,
+   a light top bar, small uppercase labels, big plain numbers, dense quiet tables, rounded dialogs over a blurred backdrop, a dark toast, fast restrained motion.
+   Values and motion only: no markup depends on it. Section 1 is untouched (the phone apps mirror it). ---------- */
 :root{
-  --bg:#ECEEF2;--surface2:#F4F5F8;--surface3:#E4E7EE;--border:#E4E7EE;
-  --radius:20px;--radius-field:12px;--radius-sheet:28px;
-  --shadow-sm:0 1px 2px rgba(20,41,90,.04),0 8px 24px rgba(20,41,90,.06);
-  --tint-peach:#FBE6D4;--tint-blue:#DDEBF8;--tint-yellow:#F6EDC9;--tint-green:#DDF0E2;--tint-ink:#14295A;
+  --bg:#F6F5F2;--surface2:#FAF9F6;--surface3:#EFEDE8;--border:#E7E5DF;
+  --text:#14161C;--text2:#3A3F4B;--text3:#667085;
+  --radius:14px;--radius-field:10px;--radius-sheet:18px;
+  --shadow-sm:0 1px 2px rgba(20,22,28,.04);--shadow-lg:0 24px 60px rgba(15,20,35,.2);
+  --ease:cubic-bezier(.2,.8,.2,1);--t-fast:.12s;--t-mid:.18s;
 }
-body{background:var(--bg)}
-#view h1,.mx-page-head h1,.view-head h1{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
-#view>h1+p,.mx-page-head p,.view-head p{font-size:var(--fs-3)}
-.card,.mx-card,.list,.table-wrap,.split-card,.bcard,.lead-card,.cq-row,.kpi,.stat,.mx-kpi{border-color:transparent}
-.card,.mx-card{padding:var(--s5)}
-.card>h3:first-child,.card>h2:first-child{font-size:18px;font-weight:800;letter-spacing:-.01em}
-/* summary tiles: pastel, a big sans number, a plain-sentence label (not tiny capitals) */
-.kpi,.stat,.mx-kpi{min-height:104px;padding:18px 20px;gap:6px;background:var(--surface)}
-.kpi b,.stat b,.mx-kpi b{font:700 30px/1.1 var(--font);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--tint-ink)}
-.kpi span,.stat span,.mx-kpi span{font-size:var(--fs-3);font-weight:600;letter-spacing:0;text-transform:none;color:var(--text2)}
-.kpis>:nth-child(4n+1),.stat-row>:nth-child(4n+1),.kpis>.kpi.kpi-btn:nth-child(4n+1){background:var(--tint-peach)}
-.kpis>:nth-child(4n+2),.stat-row>:nth-child(4n+2),.kpis>.kpi.kpi-btn:nth-child(4n+2){background:var(--tint-blue)}
-.kpis>:nth-child(4n+3),.stat-row>:nth-child(4n+3){background:var(--tint-yellow)}
-.kpis>:nth-child(4n+4),.stat-row>:nth-child(4n+4){background:var(--tint-green)}
-button.stat.clickable:hover,button.kpi:hover{filter:brightness(.97)}
+body{background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+/* page title: calm and large; the page lead is a quiet grey line */
+#view h1,.mx-page-head h1,.view-head h1{font-size:28px;font-weight:600;letter-spacing:-.025em;line-height:1.15}
+#view>h1+p,.mx-page-head p,.view-head p{font-size:var(--fs-3);color:var(--text3)}
+#view>h3,#view>.sec-head{font-size:var(--fs-4);font-weight:600}
+/* panels: white, hairline, no heavy shadow */
+.card,.mx-card,.list,.table-wrap,.split-card,.bcard,.lead-card,.cq-row,details.hubs,details.board,details.sop{border-color:var(--border);box-shadow:none}
+.card,.mx-card{padding:20px}
+.card>h3:first-child,.card>h2:first-child{font-size:var(--fs-4);font-weight:600;letter-spacing:-.01em}
+.facts>div,.note-box,.bars li,.sum-strip>div,.hub{background:var(--surface2);border-color:var(--border)}
+/* summary figures: small uppercase label, a big plain number, no colour fills */
+.kpis,.stat-row{gap:12px}
+.kpi,.stat,.mx-kpi{min-height:92px;padding:16px 18px;gap:8px;background:var(--surface);border:var(--bw) solid var(--border);box-shadow:none}
+.kpi b,.stat b,.mx-kpi b{font:600 28px/1.05 var(--font);letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--text)}
+.kpi span,.stat span,.mx-kpi span{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.kpi small,.stat small,.mx-kpi small{font-size:var(--fs-2);color:var(--text3)}
+button.stat.clickable:hover,button.kpi:hover{background:var(--surface2);border-color:#D9D6CE}
 .stat.bad b,.kpi.bad b{color:var(--bad-text)}.stat.good b,.kpi.good b{color:var(--good-text)}
-/* tables: wide ones scroll sideways inside their card instead of being cut off */
+/* tables: dense, quiet header, hairline rows */
 .table-wrap,.scroll,.flow-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-th{background:var(--surface2)}
-td,th{text-align:left}td.num,th.num,td.gd-n{text-align:right}
-/* fields and dialogs */
-input:not([type=checkbox]):not([type=radio]),select,textarea{border-color:var(--border)}
-.dialog,.mx-dialog,dialog{border-radius:var(--radius-sheet)}
-/* left menu: a floating white card; the open item is a dark navy pill with white text; sub items are ember-tinted pills */
-.side{background:transparent;border-right:0}
-.side nav{background:var(--surface);margin:var(--s3);padding:var(--s3);border-radius:var(--radius-sheet);box-shadow:var(--shadow-sm)}
-.side nav button{border-left:0;border-radius:var(--radius-pill);padding:0 var(--s4)}
-.side .grp>button[data-group][aria-current=page]{background:var(--navy);color:var(--on-navy)}
-.side .grp>button[data-group][aria-current=page]::after{border-color:var(--on-navy)}
-.side nav button[aria-current=page]{background:var(--accent-bg);color:var(--accent-text)}
-.side .grp .sub{padding-left:var(--s3)}
-@media(min-width:900px){.side{height:calc(100vh - var(--top-h,56px));padding-bottom:var(--s4)}}
-/* top bar: keep the brand navy, round its lower edge */
-.top{border-radius:0 0 var(--radius-sheet) var(--radius-sheet)}
-/* phone bottom bar: a floating dark pill, the open item in ember */
-@media(max-width:899px){
-  .bottombar{left:var(--s3);right:var(--s3);bottom:calc(var(--s2) + var(--sab));height:var(--tab-h);padding-bottom:0;border:0;border-radius:var(--radius-pill);background:var(--navy);box-shadow:var(--shadow-lg);overflow:hidden}
-  .bottombar button{color:var(--on-navy);border-top:0}
-  .bottombar button[aria-current=page]{background:var(--accent);color:var(--on-accent)}
-  .bottombar button:last-child{border-left:0}
-  .body{padding-bottom:calc(var(--tab-h) + var(--s5) + var(--sab) + var(--s4))}
-}
-/* dialogs: roomier, softer, wide enough for a table */
-.mx-dialog,.modal-box,.modal-back>.modal,.flow-box{max-width:520px;padding:var(--s5);border-color:transparent;border-radius:var(--radius-sheet);box-shadow:var(--shadow-lg)}
+th{background:transparent;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);border-bottom:var(--bw) solid var(--border)}
+td{font-size:13px}
+tbody tr{transition:background var(--t-fast)}
+tbody tr:hover{background:var(--surface2)}
+td,th{text-align:left}td.num,th.num,td.gd-n{text-align:right;font-variant-numeric:tabular-nums}
+/* buttons: rounded rectangles, quick press */
+.btn{border-radius:10px;font-weight:600;transition:background var(--t-fast),border-color var(--t-fast),transform var(--t-fast),box-shadow var(--t-fast)}
+.btn:active{transform:scale(.98)}
+.btn-primary{box-shadow:none}.btn-primary:hover{filter:brightness(.97)}
+/* fields */
+input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:var(--radius-field);transition:border-color var(--t-fast),box-shadow var(--t-fast)}
+/* chips: small soft pills */
+.pill,.chip,.tag{font-weight:600}
+/* top bar: light, hairline under it, brand dark */
+.top{background:var(--surface);color:var(--text);border-bottom:var(--bw) solid var(--border);box-shadow:none}
+.top .brand{color:var(--text)}
+.top .menu-btn{border-color:var(--border);color:var(--text)}.top .menu-btn:hover{background:var(--surface3)}
+.gsearch input{background:var(--surface3);border:var(--bw) solid transparent;color:var(--text);border-radius:10px;transition:background var(--t-fast),border-color var(--t-fast)}
+.gsearch input::placeholder{color:var(--text3)}
+.gsearch input:focus{background:var(--surface);border-color:var(--border2);outline:2px solid var(--accent);outline-offset:1px}
+.who{color:var(--text2)}
+.who .btn{color:var(--text);border-color:var(--border);background:var(--surface)}.who .btn:hover{background:var(--surface3)}
+.goal-sub{color:var(--text3)}
+/* left menu: flat white rail, hairline edge; the open group is a soft grey pill, the open page has an ember dot */
+.side{background:var(--surface);border-right:var(--bw) solid var(--border)}
+.side nav{padding:12px 10px;gap:2px}
+.side nav button{border-left:0;border-radius:10px;min-height:40px;padding:0 12px;font-size:var(--fs-3);font-weight:600;color:var(--text2);transition:background var(--t-fast),color var(--t-fast)}
+.side nav button:hover{background:var(--surface3);color:var(--text)}
+.side .grp>button[data-group]{color:var(--text)}
+.side .grp>button[data-group][aria-current=page]{background:var(--surface3);color:var(--text)}
+.side nav button[aria-current=page]{background:var(--surface3);color:var(--text)}
+.side .grp .sub{padding:2px 0 8px 14px}
+.side .grp .sub button{min-height:36px;font-size:13px;font-weight:500;color:var(--text3)}
+.side .grp .sub button[aria-current=page]{color:var(--text);font-weight:600;background:var(--accent-bg)}
+/* phone bottom bar: flat, hairline above, ember marker on the open item */
+.bottombar{background:var(--surface);border-top:var(--bw) solid var(--border)}
+/* dialogs: rounded, roomy, over a blurred dim backdrop, a short fade and rise */
+.mx-scrim,.modal-back,.flow-modal,.modal{background:rgba(15,20,35,.38);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.mx-dialog,.modal-box,.modal-back>.modal,.flow-box{max-width:520px;padding:24px;border-color:transparent;border-radius:var(--radius-sheet);box-shadow:var(--shadow-lg)}
 .modal-back>.modal.wide,.flow-box.wide{max-width:820px}
-.mx-dialog h2,.modal-box h2,.modal-back>.modal h2,.flow-box h3{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.mx-dialog h2,.modal-box h2,.modal-back>.modal h2,.flow-box h3{font-size:20px;font-weight:600;letter-spacing:-.015em}
+/* toast: a dark pill */
+.toast,.mx-toast{background:#14161C;color:#fff;border-radius:999px;padding:10px 18px;box-shadow:var(--shadow-lg);font-weight:500}
+/* motion: short, eased, and off for anyone who asked for less */
+@keyframes mxRise{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes mxFade{from{opacity:0}to{opacity:1}}
+@keyframes mxToast{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes mxShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.mx-dialog,.modal-box,.modal-back>.modal,.flow-box{animation:mxRise var(--t-mid) var(--ease)}
+.mx-scrim,.modal-back,.flow-modal{animation:mxFade var(--t-fast) ease-out}
+#view>*{animation:mxFade var(--t-mid) ease-out}
+.skeleton,.skel{background:linear-gradient(90deg,var(--surface3) 25%,#F7F6F2 50%,var(--surface3) 75%);background-size:200% 100%;animation:mxShimmer 1.4s linear infinite}
+@media(prefers-reduced-motion:reduce){.mx-dialog,.modal-box,.modal-back>.modal,.flow-box,.mx-scrim,.modal-back,.flow-modal,#view>*,.skeleton,.skel{animation:none}.btn:active{transform:none}}
+/* small breadcrumb above the page title (set by Admin on #view), as in the reference */
+#view[data-crumb]::before{content:attr(data-crumb);display:block;margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text3)}
+#view>h1{margin-bottom:12px}
