@@ -425,7 +425,7 @@ function dash() {
     <div class="kpi"><b>${rupee(paidWeek.reduce((s, l) => s + (l.paid_amount || 0), 0))}</b><span>Collected online (${rl})</span></div>
     <div class="kpi"><b>${L.filter((l) => l.status === 'payment_sent').length}</b><span>Waiting for payment</span></div>
   </div>
-  ${waiting.length ? `<div class="card" style="margin-bottom:16px;border:1.5px solid var(--ember)"><h3>Needs a reply (${waiting.length})</h3>${waiting.slice(0, 6).map((l) => `<button class="row" data-lead="${l.id}"><span class="ref">${esc(bid(l))}</span><span>${esc(l.name)}<br><span class="meta">${esc(svcName(l.service_id))} · ${esc(l.area || '')}</span></span><span class="meta">${when(l.created_at)}</span></button>`).join('')}</div>` : ''}
+  ${waiting.length ? `<div class="card" style="margin-bottom:16px;border:1.5px solid var(--ember)"><h3>Needs a reply (${waiting.length})</h3><div class="scroll"><table class="grid needs"><thead><tr><th>Ref</th><th>Customer</th><th>Service</th><th>Area</th><th>Received</th><th class="num">Waiting</th></tr></thead><tbody>${waiting.slice(0, 8).map((l) => { const m = Math.max(0, Math.round((Date.now() - new Date(l.created_at)) / 60000)), w = m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; return `<tr class="row-link" data-lead="${l.id}" tabindex="0"><td class="ref"><b>${esc(bid(l))}</b></td><td>${esc(l.name || '–')}</td><td>${esc(svcName(l.service_id) || '–')}</td><td>${esc(l.area || '–')}</td><td>${when(l.created_at)}</td><td class="num"><b>${w}</b></td></tr>`; }).join('')}</tbody></table></div>${waiting.length > 8 ? `<p class="small muted" style="margin:8px 0 0">Showing 8 of ${waiting.length}. Open Enquiries for the rest.</p>` : ''}</div>` : ''}
   <div class="split2"><div class="card"><h3>Pipeline (${rl})</h3>${bars(funnel)}</div><div class="card"><h3>Where enquiries come from</h3>${bars(by('utm'))}<h3 style="margin-top:14px">Top areas</h3>${bars(by('area'))}</div></div>
   ${sourcesCard(week, rl)}
   ${conversionCard(week, rl)}`;
@@ -2678,3 +2678,5 @@ new MutationObserver((recs) => { for (const r of recs) for (const n of r.addedNo
   const x = document.createElement('button'); x.type = 'button'; x.className = 'dlg-x'; x.setAttribute('aria-label', 'Close'); x.textContent = '×';
   x.addEventListener('click', () => { const b = [...box.querySelectorAll('button')].find((c) => /^(close|cancel|not now|no, keep it)$/i.test(c.textContent.trim())); if (b) b.click(); else (box.closest('.modal-back,.modal') || box).remove(); });
   box.prepend(x); } }).observe(document.body, { childList: true, subtree: true });
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('tr.row-link')) e.target.click(); });
