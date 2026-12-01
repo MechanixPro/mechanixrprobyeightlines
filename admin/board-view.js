@@ -25,6 +25,7 @@ export const STAGE_COLS = [
   ['onway', 'On the way', 'Mechanic on the way, arrived or working at the door.'],
   ['done', 'Done', 'Finished today.'],
 ];
+const boardAvatar = (name) => { const n = String(name || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim(), ps = n.split(/\s+/).filter(Boolean), ini = ((ps[0] || '?')[0] + (ps.length > 1 ? ps[ps.length - 1][0] : '')).toUpperCase(); let h = 0; for (const ch of n) h = (h * 31 + ch.codePointAt(0)) % 6; return `<span class="av c${h}" aria-hidden="true">${esc(ini)}</span>`; };
 export function boardRow(l, { mechanics = [], garages = [], svcName = (x) => x, routeChip = null } = {}) {
   const p = paidInfo(l), n = nextStep(l.status), st = bookingStep(l);
   const slot = [SLOTS[l.preferred_slot] || '', l.preferred_time || ''].filter(Boolean).join(' ');
@@ -35,8 +36,9 @@ export function boardRow(l, { mechanics = [], garages = [], svcName = (x) => x, 
     + (has && !garages.some((g) => g.id === l.garage_id) ? `<option value="${esc(l.garage_id)}" selected>${esc(l.garage_name || 'Partner garage')}</option>` : '');
   const none = has ? '' : `<option value="" selected>${old ? esc(old.name) + ' (earlier mechanic)' : 'Choose garage'}</option>`;
   return `<li class="brow${p.paid && p.open ? ' is-paid' : ''}${p.needsMechanic ? ' needs-mech' : ''}" data-row="${esc(l.id)}">
-    <div class="b1"><button class="bname" type="button" data-lead="${esc(l.id)}">${esc(String(l.name || '').trim() || '(no name)')}</button>${paidBadge(l)}<span class="bprice num">${l.est_total ? rupee(l.est_total) : ''}</span></div>
+    <div class="b1">${boardAvatar(l.name)}<button class="bname" type="button" data-lead="${esc(l.id)}">${esc(String(l.name || '').trim() || '(no name)')}</button>${paidBadge(l)}<span class="bprice num">${l.est_total ? rupee(l.est_total) : ''}</span></div>
     <div class="b2"><span class="bwhere">${esc([where, svc].filter(Boolean).join(' · '))}</span><span class="mx-chip bstage">${esc(st.label)}</span>${routeChip ? routeChip(l) : ''}</div>
+    <div class="bprog" aria-hidden="true"><i style="width:${Math.round((Math.min(st.index, 5) + 1) / 6 * 100)}%"></i></div>
     <div class="b3"><select class="bsel" data-board-garage="${esc(l.id)}" aria-label="Garage">${none}${opts}</select><span class="bbtns"><a class="btn btn-ghost btn-sm" href="tel:+91${esc(l.phone)}">Call</a><a class="btn btn-wa btn-sm" href="https://wa.me/91${esc(l.phone)}" target="_blank" rel="noopener">WhatsApp</a><button class="btn btn-ghost btn-sm" type="button" data-lead="${esc(l.id)}">Open</button>${n ? `<button class="btn btn-primary btn-sm" type="button" data-act="boardNext" data-id="${esc(l.id)}">${esc(n.label)}</button>` : ''}</span></div></li>`;
 }
 

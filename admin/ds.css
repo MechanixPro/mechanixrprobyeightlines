@@ -854,3 +854,46 @@ button.row[data-lead]{padding-top:14px;padding-bottom:14px}
 .inv-side>.inv-sec{counter-increment:invsec;position:relative;padding:14px 14px 14px 56px;background:var(--surface2);border:var(--bw,1px) solid var(--border);border-radius:12px}
 .inv-side>.inv-sec::before{content:"0" counter(invsec);position:absolute;left:14px;top:14px;width:28px;height:28px;border-radius:8px;background:var(--ink-dark,#14181f);color:#fff;font:700 12px/28px var(--font);text-align:center}
 .inv-side>.inv-adjust{border-style:solid}
+
+/* Today board: premium cards (avatar, slim progress, quiet secondary buttons, one clear primary action) */
+.stage-board .brow{list-style:none;position:relative;border:var(--bw) solid var(--border);border-left:var(--bw) solid var(--border);border-radius:16px;background:var(--surface);box-shadow:0 1px 2px rgba(20,24,31,.04);padding:14px;display:grid;gap:10px;transition:box-shadow .15s,transform .15s}
+.stage-board .brow:hover{box-shadow:0 8px 24px rgba(20,24,31,.09);transform:translateY(-1px)}
+.stage-board .brow.is-paid{background:var(--surface);border-left:var(--bw) solid var(--border)}
+.stage-board .brow.is-paid::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--good)}
+.stage-board .brow.needs-mech{border-color:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 14%,transparent)}
+.stage-board .b1{display:flex;align-items:center;gap:10px}
+.stage-board .b1 .av{flex:none;width:34px;height:34px;font-size:12px}
+.stage-board .bname{flex:1;min-width:0;text-align:left;font:700 15px/1.2 var(--font);background:none;border:0;padding:0;color:var(--text);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage-board .bname:hover{text-decoration:underline}
+.stage-board .bprice{font:700 15px/1 var(--font);font-variant-numeric:tabular-nums;margin-left:auto}
+.stage-board .paid-badge{font-size:11px;padding:3px 8px;border-radius:999px}
+.stage-board .b2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;color:var(--text3);font-size:13px}
+.stage-board .bwhere{flex:1 1 100%;color:var(--text2)}
+.stage-board .bprog{height:4px;border-radius:4px;background:var(--surface3,#e9ecf1);overflow:hidden}
+.stage-board .bprog i{display:block;height:100%;border-radius:4px;background:var(--ember,#F2801F)}
+.stage-board .brow.is-paid .bprog i{background:var(--good)}
+.stage-board .b3{display:grid;gap:8px}
+.stage-board .bsel{width:100%;height:38px;min-height:38px;font-size:13px;border-radius:10px;background:var(--surface2);border:var(--bw) solid var(--border);color:var(--text2)}
+.stage-board .needs-mech .bsel{border-color:var(--good);color:var(--text);background:var(--surface)}
+.stage-board .bbtns{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.stage-board .bbtns .btn{min-height:34px;padding:0 12px;font-size:13px;border-radius:999px;white-space:nowrap}
+.stage-board .bbtns .btn-ghost,.stage-board .bbtns .btn-wa{background:var(--surface2);border-color:transparent;color:var(--text)}
+.stage-board .bbtns .btn-wa{color:#128C4A}
+.stage-board .bbtns .btn-primary{margin-left:auto}
+.stage-board .bgroup>h2{display:flex;align-items:center;gap:8px;margin:0 0 4px;padding-bottom:10px}
+
+.stage-board .brow,.stage-board .b3,.stage-board .b2,.stage-board .b1{min-width:0}
+.stage-board .bsel{max-width:100%;box-sizing:border-box}
+.stage-board .bbtns{flex-wrap:wrap}
+.stage-board .bbtns .btn{flex:1 1 0;justify-content:center;text-align:center;padding:0 8px}
+.stage-board .bbtns .btn-primary{flex:1 1 100%;order:9;margin-left:0;min-height:38px;border-radius:10px;font-weight:700}
+
+/* Admin sign-in: centred, roomy, calm */
+main.body:has(>#login:not([hidden])){display:grid;place-items:center;min-height:100vh;padding:24px;background:radial-gradient(900px 500px at 50% -10%,color-mix(in srgb,var(--ember,#F2801F) 14%,transparent),transparent),var(--bg)}
+#app>#login.login{width:100%;max-width:420px;margin:0;padding:36px 34px 28px;border-radius:22px;box-shadow:0 24px 60px rgba(20,24,31,.10),0 2px 6px rgba(20,24,31,.05)}
+#app>#login img{display:block;width:56px;height:auto}
+#app>#login h1{margin:0 0 6px;letter-spacing:-.01em}
+#login .login-sub{margin:0 0 22px;text-align:center;color:var(--text3);font-size:14px}
+#app>#login input{height:46px;min-height:46px;border-radius:12px}
+#app>#login .btn{height:46px;min-height:46px}
+#app>#login .label{margin-top:14px}
