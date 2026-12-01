@@ -583,7 +583,7 @@ function openCustomer(id) {
 }
 
 /* ---------- garage app (partner garages): the shared desk fills #gdRoot ---------- */
-function garageapp() { return '<div id="gdRoot"></div>'; }
+function garageapp() { return '<h1>Garage app</h1><div id="gdRoot"></div>'; }
 function garages() { return '<h1>Partners</h1><p class="muted">Garages and mechanics in one list. Filter by type, open one to edit it, see its revenue split and its ledger. Deleted garages can be brought back.</p><div id="gvRoot"></div>'; }
 function kyc() { return '<div class="view-head"><h2>Partner KYC</h2><p class="muted">Check the documents of garages and mechanics who are applying, approve them, then take them live.</p></div><div id="kycRoot"></div>'; }
 function whatsapp() { return '<div id="waRoot"></div>'; }

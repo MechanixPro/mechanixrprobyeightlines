@@ -937,3 +937,16 @@ body.modal-open{overflow:hidden}
 .watch-bigcall{flex:0 0 auto !important;min-height:38px !important;font-size:13px !important;font-weight:700 !important;order:-1}
 @media(max-width:640px){.watch-bigcall{flex:1 1 100% !important}}
 .watch-act{max-width:600px !important}
+
+/* Garage app tab (Admin): page title from the shell, premium garage and estimate cards */
+body.admin .gd>h2{display:none}
+body.admin .gd>.flow-muted:first-of-type{margin-top:0}
+.gd .flow-d{position:relative;border:var(--bw) solid var(--border);border-left:var(--bw) solid var(--border);border-radius:16px;background:var(--surface);box-shadow:0 1px 2px rgba(20,24,31,.04);padding:16px 18px;transition:box-shadow .15s,transform .15s}
+.gd .flow-d:hover{box-shadow:0 8px 24px rgba(20,24,31,.09);transform:translateY(-1px)}
+.gd .flow-d::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 3px 3px 0;background:var(--good)}
+.gd .flow-d .flow-btn{border-radius:999px;min-height:36px;font-weight:600}
+.gd .flow-d .flow-btn.flow-primary{font-weight:700}
+@media(min-width:900px) and (hover:hover){
+  .gd .flow-d>.flow-row:last-child{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:260px;margin:0}
+  .gd .flow-d>.flow-row:last-child .flow-btn{width:100%;justify-content:center;padding:0 10px;font-size:13px}
+}
