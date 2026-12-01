@@ -840,3 +840,17 @@ button.row[data-lead]{padding-top:14px;padding-bottom:14px}
 .inv-bar .btn{white-space:nowrap;min-height:40px}
 .inv-bar [data-act=invRegisterCsv]{margin-left:auto}
 .inv-bar input[type=search]{min-width:0 !important;width:auto !important;flex:1 1 90px !important}.inv-bar .btn{flex:0 0 auto}
+
+/* Invoice controls: banner, checks and numbered sections (reference: Add driver / New shipment forms) */
+.inv-side{counter-reset:invsec}
+.inv-banner{display:grid;gap:2px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--ember,#F2801F) 12%,#fff);font-size:13px}
+.inv-banner b{font-size:14px}.inv-banner span{color:var(--text2)}
+.inv-checks{border:var(--bw,1px) solid var(--border);border-radius:12px;padding:12px 14px;background:var(--surface)}
+.inv-checks b{font-size:13px}.inv-checks ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:7px;font-size:14px}
+.inv-checks li{display:flex;align-items:center;gap:9px}
+.inv-checks li i{width:18px;height:18px;border-radius:50%;border:2px solid var(--border2,#c9ced8);flex:none;position:relative}
+.inv-checks li.ok i{background:#1A7F4B;border-color:#1A7F4B}.inv-checks li.ok i::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.inv-checks li.todo i{border-color:#C45A00}.inv-checks li.todo{color:var(--text)}
+.inv-side>.inv-sec{counter-increment:invsec;position:relative;padding:14px 14px 14px 56px;background:var(--surface2);border:var(--bw,1px) solid var(--border);border-radius:12px}
+.inv-side>.inv-sec::before{content:"0" counter(invsec);position:absolute;left:14px;top:14px;width:28px;height:28px;border-radius:8px;background:var(--ink-dark,#14181f);color:#fff;font:700 12px/28px var(--font);text-align:center}
+.inv-side>.inv-adjust{border-style:solid}

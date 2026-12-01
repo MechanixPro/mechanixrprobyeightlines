@@ -2434,6 +2434,11 @@ async function openInvoice(lead, opts = {}) {
     sheet.className = 'inv-sheet'; side.className = 'inv-side'; side.setAttribute('aria-label', 'Invoice controls');
     [...paper.children].forEach((n) => (n.matches('.inv-head,.inv-to,.inv-table,.inv-tot,.inv-stamp,.inv-foot') ? sheet : side).appendChild(n));
     paper.append(sheet, side); paper.classList.add('inv-split');
+    setTimeout(() => { side.scrollTop = 0; }, 0); setTimeout(() => { side.scrollTop = 0; }, 1900);
+    side.querySelectorAll(':scope>.inv-need,:scope>.inv-adjust,:scope>.inv-cut').forEach((n) => n.classList.add('inv-sec'));
+    const named = !!(v.customer.name && !/^customer$/i.test(v.customer.name)), chk = [[named, 'Customer name'], [!!String(v.customer.phone || '').replace(/\D/g, '').slice(-10).match(/^\d{10}$/), 'Mobile number'], [!!v.vehicle.reg, 'Vehicle number'], [v.lines.length > 0, 'At least one item'], [v.total > 0, 'Total is more than zero']], todo = chk.filter((c) => !c[0]).length;
+    side.insertAdjacentHTML('afterbegin', `<div class="inv-banner"><b>Filled from booking ${esc(v.ref)}</b><span>${todo ? todo + ' thing' + (todo > 1 ? 's' : '') + ' to check before you send' : 'Everything is filled in. Ready to print or email.'}</span></div>
+      <div class="inv-checks"><b>Checks</b><ul>${chk.map((c) => `<li class="${c[0] ? 'ok' : 'todo'}"><i aria-hidden="true"></i>${c[1]}</li>`).join('')}</ul></div>`);
   }
   const reveal = () => { const g = el.querySelector('.inv-gen'); if (g) g.remove(); const paper = el.querySelector('.inv-paper'); paper.hidden = false; paper.classList.add('in'); el.querySelectorAll('.inv-tot [data-to]').forEach((d) => countUp(d, +d.dataset.to, 900)); el.querySelector('[data-act="invPrint"]').focus(); if (opts.edit) { const box = el.querySelector('#invEditBox'); if (box) { box.hidden = false; box.scrollIntoView({ block: 'center' }); } } };
   if (reduce) reveal(); else setTimeout(reveal, 1900);
