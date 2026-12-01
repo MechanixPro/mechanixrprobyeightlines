@@ -1018,3 +1018,15 @@ body.admin .dp-det{border-radius:16px;box-shadow:none;margin:14px 0 16px}
 body.admin .dp-det>summary{font-weight:600;font-size:14px;color:var(--text2);min-height:44px;display:flex;align-items:center}
 body.admin .cu-tools input{border-radius:12px}
 body.admin .cu-detail{border-radius:16px}
+
+/* Crew sign-in: calmer form, roomier fields */
+.signin{padding-inline:clamp(20px,5vw,56px)}
+.signin h2{font-size:28px;letter-spacing:-.02em;margin:4px 0 6px}
+.signin>.muted{margin:0 0 22px;max-width:380px}
+.signin form.card{border-radius:20px;padding:26px;box-shadow:0 20px 50px rgba(20,24,31,.08),0 2px 6px rgba(20,24,31,.04);max-width:420px}
+.signin input{height:46px;min-height:46px;border-radius:12px}
+.signin .btn.wide{height:46px;min-height:46px;font-weight:700}
+.signin form .label{margin-top:4px}
+.signin details summary{color:var(--text2);font-size:14px!important;min-height:40px;line-height:40px;cursor:pointer}
+.signin .tiny{max-width:420px;margin-top:16px}
+.hero .hero-cards .panel{padding:18px 20px}
