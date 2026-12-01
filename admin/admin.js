@@ -136,7 +136,8 @@ $('#resetForm').addEventListener('submit', async (e) => {
 });
 $('#signOut').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
-const LOADING = skeleton();
+// While the first data loads, show the SHAPE of the page (a title, four tiles, a table) so the screen never looks blank or jumps when the data arrives.
+const LOADING = `<div role="status" aria-live="polite" aria-busy="true" class="sk-page"><span class="mx-sr">Loading</span><span class="mx-skeleton sk-title"></span><div class="sk-tiles">${'<span class="mx-skeleton sk-tile"></span>'.repeat(4)}</div><div class="sk-table">${'<span class="mx-skeleton sk-row"></span>'.repeat(7)}</div></div>`;
 const errorHtml = (title, e, retry) => errorState({ title, detail: (e && e.message) || e || 'Something went wrong', retry: { label: 'Retry', attr: `data-retry="${retry}"` } });
 const LOADERS = [['bookings', () => loadLeads()], ['services', () => loadServices()], ['settings', () => loadSettings()], ['customers and mechanics', () => loadPeople()], ['home images', () => loadHome()], ['issues', () => loadIssues()], ['PIN codes', () => loadPins()], ['waitlist', () => loadWaitlist()], ['invoices', () => loadInvoices()], ['money ledger', () => loadLedger()], ['commission records', () => loadCommissions()]];
 // Load everything the panel needs. Bookings are essential: without them the page shows an error and Retry. Another table that fails shows a notice above the page.
