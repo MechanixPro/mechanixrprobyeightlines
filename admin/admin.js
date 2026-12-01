@@ -2633,18 +2633,18 @@ function salesTable(rows) {
   const t = totalsRow(rows), sh = (a) => shareCompact(a), mc = moneyCell;
   const cust = (a) => `<span class="mt-name" title="${esc(a.customer || '')}">${esc(a.customer || '–')}</span>${a.phone ? `<span class="mt-sub">${esc(a.phone)}</span>` : ''}`;
   const cols = [
-    { k: 'inv', label: 'Invoice', w: 132, kind: 'inv', sticky: 1, card: 'head', cell: (a) => `<b class="mt-inv">${esc(a.number)}</b><span class="mt-sub">${esc(dateText(a.issuedAt))}</span>` },
-    { k: 'cust', label: 'Customer', w: 168, kind: 'text', sticky: 1, card: 'head', cell: cust },
-    { k: 'mech', label: 'Partner', w: 120, kind: 'text', card: 'detail', cell: (a) => `<span class="mt-name" title="${esc(a.mechanicName || '')}">${esc(a.mechanicName || '–')}</span>` },
+    { k: 'inv', label: 'Invoice', w: 120, kind: 'inv', sticky: 1, card: 'head', cell: (a) => `<b class="mt-inv">${esc(a.number)}</b><span class="mt-sub">${esc(dateText(a.issuedAt))}</span>` },
+    { k: 'cust', label: 'Customer', w: 150, kind: 'text', sticky: 1, card: 'head', cell: cust },
+    { k: 'mech', label: 'Partner', w: 110, kind: 'text', card: 'detail', cell: (a) => `<span class="mt-name" title="${esc(a.mechanicName || '')}">${esc(a.mechanicName || '–')}</span>` },
     { k: 'share', label: 'Share', w: 84, kind: 'text', card: 'detail', cell: (a) => { const s = sh(a); return `<span class="mt-share" title="${esc(s.title)}">${esc(s.text)}${s.pct == null ? '' : `<i class="mt-bar" style="--p:${s.pct}%"></i>`}</span>`; } },
-    { k: 'total', label: 'Total', w: 116, kind: 'num', card: 'head', cell: (a) => `<b>${mc(a.total)}</b>` },
-    { k: 'company', label: 'Company', w: 112, kind: 'num', card: 'detail', cell: (a) => mc(a.byChannel.company_manual) },
-    { k: 'online', label: 'Online', w: 112, kind: 'num', card: 'detail', cell: (a) => mc(a.byChannel.company_portal) },
-    { k: 'mechanic', label: 'Partner', w: 112, kind: 'num', card: 'detail', cell: (a) => mc(a.byChannel.mechanic) },
-    { k: 'outstanding', label: 'Customer owes', w: 116, kind: 'num', card: 'head', cell: (a) => mc(a.outstanding) },
-    { k: 'remitDue', label: 'Mechanic owes us', w: 116, kind: 'num', card: 'detail', cell: (a) => mc(a.remitDue) },
-    { k: 'payoutDue', label: 'We owe mechanic', w: 116, kind: 'num', card: 'detail', cell: (a) => mc(a.payoutDue) },
-    { k: 'status', label: 'Status', w: 296, kind: 'chips', card: 'head', cell: (a) => chipsHtml(a.statusLabels) },
+    { k: 'total', label: 'Total', w: 100, kind: 'num', card: 'head', cell: (a) => `<b>${mc(a.total)}</b>` },
+    { k: 'company', label: 'Company', w: 96, kind: 'num', card: 'detail', cell: (a) => mc(a.byChannel.company_manual) },
+    { k: 'online', label: 'Online', w: 90, kind: 'num', card: 'detail', cell: (a) => mc(a.byChannel.company_portal) },
+    { k: 'mechanic', label: 'Partner', w: 96, kind: 'num', card: 'detail', cell: (a) => mc(a.byChannel.mechanic) },
+    { k: 'outstanding', label: 'Customer owes', w: 104, kind: 'num', card: 'head', cell: (a) => mc(a.outstanding) },
+    { k: 'remitDue', label: 'Mechanic owes us', w: 104, kind: 'num', card: 'detail', cell: (a) => mc(a.remitDue) },
+    { k: 'payoutDue', label: 'We owe mechanic', w: 104, kind: 'num', card: 'detail', cell: (a) => mc(a.payoutDue) },
+    { k: 'status', label: 'Status', w: 200, kind: 'chips', card: 'head', cell: (a) => chipsHtml(a.statusLabels) },
   ];
   const foot = { inv: `Total (${t.count})`, total: `<b>${mc(t.total)}</b>`, company: mc(t.company), online: mc(t.online), mechanic: mc(t.mechanic), outstanding: mc(t.outstanding), remitDue: mc(t.remitDue), payoutDue: mc(t.payoutDue) };
   const cardHead = (a) => `<div class="mt-ch"><span><b class="mt-inv">${esc(a.number)}</b><span class="mt-sub">${esc(dateText(a.issuedAt))}</span></span><span class="mt-ct"><b>${mc(a.total)}</b><span class="mt-sub">${Number(a.outstanding) ? "Owes " + mc(a.outstanding) : "Nothing owed"}</span></span></div><div class="mt-cn">${cust(a)}</div><div class="mt-cs">${chipsHtml(a.statusLabels)}</div>`;

@@ -805,3 +805,9 @@ button.row[data-lead]{padding-top:14px;padding-bottom:14px}
 .pv-menu button{border:0;background:transparent;text-align:left;padding:9px 12px;border-radius:8px;font:500 13px/1.2 var(--font);color:var(--text);cursor:pointer}.pv-menu button:hover{background:var(--surface3)}.pv-menu .pv-del{color:var(--bad-text)}
 @media(min-width:900px) and (hover:hover){.pv-cards{display:none}.pv-tablewrap{display:block}}
 .view-head>p{flex-basis:100%;order:3;margin-top:0}
+
+/* Money pages: panel headings sit level with their Period picker, and the jobs table is tighter */
+.tg-head,.sp-head{align-items:center !important;margin-bottom:10px}.tg-head h3,.sp-head h3{margin:0;font-size:16px}
+.tg-head .mt-f,.sp-head .mt-f{flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;max-width:none;justify-content:flex-start}
+.tg-head .mt-f select,.sp-head .mt-f select{height:36px;min-height:36px;width:auto;min-width:140px}
+.mt-sales .mt-table th,.mt-sales .mt-table td{padding:var(--s2) 10px}
