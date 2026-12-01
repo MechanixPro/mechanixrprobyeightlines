@@ -977,3 +977,16 @@ body.admin .view-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 body.admin .view-tools input[type=date],body.admin .view-tools select{height:38px;min-height:38px;border-radius:10px}
 body.admin .view-tools label{display:flex;align-items:center;gap:6px}
 body.admin .table-wrap th.n{text-align:right;font:inherit;letter-spacing:inherit}
+
+/* Issues */
+.iss-sec{margin:18px 0 8px}.iss-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.iss-head h3{margin:0;font-size:16px}.iss-head p{margin:2px 0 0}
+.iss-tools{display:flex;align-items:center;gap:8px}.iss-tools select{height:38px;min-height:38px;border-radius:10px}
+.iss-tablewrap{background:var(--surface);border:var(--bw) solid var(--border);border-radius:16px;overflow:hidden}
+.iss-table{width:100%;margin:0}.iss-table tbody tr{cursor:pointer}.iss-table tbody tr:hover td{background:var(--surface2)}
+.iss-note{color:var(--text2);max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.iss-empty{padding:22px;text-align:center;border:var(--bw) dashed var(--border2,#c9ced8);border-radius:16px;color:var(--text3)}
+.cust-issues .flow-seg{margin:0}
+/* Tickets and RSA rows: breathing room between tags */
+body.admin .tk-row,body.admin .rsa-row{padding:14px 18px}
+.iss-table th.num,.pin-table th.num,.ml-table th.num{font:inherit;letter-spacing:inherit;text-align:right}
