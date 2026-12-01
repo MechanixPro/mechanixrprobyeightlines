@@ -21,5 +21,5 @@ test('Admin finds the booking by lead id or by the original booking ID, even whe
   assert.match(a, /Back to garage history/); assert.match(a, /const back = S\.backTo; S\.backTo = null; if \(back\)/);
 });
 test('the history sheet shows the same full booking: customer, vehicle, payment, estimates, history all come from openLead', () => {
-  assert.match(a, /async function openLead\(id, silent\) \{ await openLeadBase\(id, silent\); await paintFlow\(id\)/);
+  assert.match(a, /async function openLead\(id, silent\) \{ await openLeadBase\(id, silent\); markOpen\(\); await paintFlow\(id\)/);   // markOpen only highlights the open row in the split view
 });

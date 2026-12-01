@@ -1143,7 +1143,10 @@ const flow = createFlow({
 flow.bind($('#sheetPanel'), () => leadOf(S.open), () => S.flow);
 flow.bindDispatch($('#view'), () => S.dispatchRows || [], () => S.dispatchTell || {}, () => { const w = document.getElementById('dpWrap'); if (w) w.innerHTML = flow.dispatchHtml(S.dispatchRows, S.dispatchSeen || {}, S.dispatchTell); });
 flow.bindIssues($('#view'), () => loadCustIssues());
-async function openLead(id, silent) { await openLeadBase(id, silent); await paintFlow(id); }
+// Split view: on a wide screen the open booking is docked at the right and the list stays usable beside it. The open row is marked.
+const markOpen = () => document.querySelectorAll('#view [data-lead]').forEach((r) => r.classList.toggle('is-open', !!S.open && r.dataset.lead === S.open));
+async function openLead(id, silent) { await openLeadBase(id, silent); markOpen(); await paintFlow(id); }
+new MutationObserver(() => { const sh = document.getElementById('sheet'); document.body.classList.toggle('split-open', !!sh && !sh.hidden); markOpen(); }).observe(document.getElementById('sheet'), { attributes: true, attributeFilter: ['hidden'] });
 // The Status list shows the state the database reports (crm_booking_state). Before that answers, it shows the stored status.
 function paintStatus(id) {
   const sel = $('#ls'), l = leadOf(id); if (!sel || !l) return;

@@ -720,3 +720,15 @@ table.needs{table-layout:auto}
 .dlg-sec>h4{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
 .dlg-sec .flow-label:first-of-type{margin-top:0}
 .kpi-spark{width:52px}
+
+/* split booking view (wide desktop): the open booking docks on the right, the list stays beside it and clickable */
+#view [data-lead].is-open{background:var(--accent-bg);box-shadow:inset 3px 0 0 var(--accent)}
+@media(min-width:1200px) and (hover:hover){
+  body.admin.split-open .sheet{inset:0 0 0 auto;width:min(580px,42vw);background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;animation:none;z-index:40}
+  body.admin.split-open .sheet-panel{pointer-events:auto;width:100%;height:100%;border-radius:0;border-left:var(--bw) solid var(--border);box-shadow:-14px 0 32px rgba(20,22,28,.06);background:var(--bg);animation:mxSlide var(--t-mid) var(--ease)}
+  body.admin.split-open .shell-body{padding-right:min(580px,42vw)}
+  body.admin.split-open .top{right:min(580px,42vw)}
+}
+@keyframes mxSlide{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){body.admin.split-open .sheet-panel{animation:none}}
+@media(min-width:1200px) and (hover:hover){body.admin.split-open .top{grid-template-columns:minmax(0,1fr) minmax(0,150px) auto;padding-left:0}body.admin.split-open .top .kbd-hint{display:none}body.admin.split-open #view[data-crumb]::before{max-width:40%}}
