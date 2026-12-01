@@ -178,6 +178,15 @@
       var call = on ? '<a class="btn btn-wa wide" href="#" data-wa="Video call" data-wa-text="' + esc('Hi Mechanix Pro, please show me my service live on a WhatsApp video call. Booking ID: ' + (bookingId || '')) + '">Ask for a video call</a><p class="jy-meta">We will call you on WhatsApp video so you can see the work.</p>' : '';
       return '<div class="card track-card"><h3>Mechanix Live</h3>' + grid + call + '</div>';
     }
+    /** What changed since the earlier quote, as short plain lines. */
+    function quoteChanges(z) {
+      var pr = z.previous; if (!pr || !pr.lines || !z.lines) return [];
+      var before = {}, seen = {}, out = [];
+      pr.lines.forEach(function (l) { before[String(l.name).toLowerCase()] = l; });
+      z.lines.forEach(function (l) { var k = String(l.name).toLowerCase(), o = before[k]; seen[k] = 1; if (!o) out.push('Added: ' + l.name + ' ' + inr(l.amount)); else if (Math.abs(Number(o.amount) - Number(l.amount)) > 0.005) out.push('Changed: ' + l.name + ' ' + inr(o.amount) + ' to ' + inr(l.amount)); });
+      pr.lines.forEach(function (l) { if (!seen[String(l.name).toLowerCase()]) out.push('Removed: ' + l.name); });
+      return out;
+    }
     function quoteCard(v) {
       var z = v.quote; if (!z || !z.lines) return z ? '<div class="card track-card"><h3>Quote</h3><p>Status: <b>' + esc(z.status) + '</b>. Open the link in your email to review it.</p></div>' : '';
       var items = z.lines.map(function (l) { return '<tr><td>' + esc(l.name) + ' <small>' + esc((KIND[l.kind] || l.kind) + (l.kind === 'parts' && PTYPE[l.part_type] ? ', ' + PTYPE[l.part_type] : '')) + '</small></td><td class="r">' + inr(l.amount) + '</td></tr>'; }).join('');
@@ -185,13 +194,17 @@
         + (Number(z.fee_credit) ? '<tr><td>Confirmation fee already paid</td><td class="r">− ' + inr(z.fee_credit) + '</td></tr>' : '') + '<tr class="b"><td>Balance to pay</td><td class="r">' + inr(z.balance) + '</td></tr>';
       var open = z.status === 'sent' && !z.expired, asked = z.status === 'changes_requested';
       var until = z.valid_until ? new Date(z.valid_until).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
-      var badge = z.expired ? 'Expired' : z.status === 'approved' ? 'Approved' : z.status === 'declined' ? 'Declined' : asked ? 'Changes requested' : 'Sent';
+      var decided = z.decided_at ? new Date(z.decided_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '';
+      var badge = z.expired ? 'Expired' : z.status === 'approved' ? 'Approved' : z.status === 'declined' ? 'Declined' : asked ? 'Changes requested' : 'Waiting for you', tone = z.expired || z.status === 'declined' ? 'bad' : z.status === 'approved' ? 'good' : 'wait';
+      var head = '<div class="tq-sum"><div><span>Total</span><b>' + inr(z.total) + '</b></div><div><span>Balance to pay</span><b>' + inr(z.balance) + '</b></div><div><span>Estimated delivery</span><b>' + esc(z.eta_text || 'to be confirmed') + '</b></div></div>';
+      var chg = quoteChanges(z), changes = chg.length ? '<div class="tq-chg"><b>What changed since your last quote</b><ul>' + chg.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>' : '';
+      var more = '<details class="tq-more"><summary>Reject, or ask for a change</summary><label class="label" for="tq-why">If you reject it, tell us why (optional)</label><input id="tq-why" maxlength="200" autocomplete="off"><button class="btn btn-ghost wide" type="button" data-q="decline" data-v="' + z.version + '">Reject the quote</button>'
+        + (open ? '<label class="label" for="tq-chg">Want something changed? Tell us what.</label><textarea id="tq-chg" maxlength="500" rows="2" autocomplete="off"></textarea><button class="btn btn-ghost wide" type="button" data-q="changes" data-v="' + z.version + '">Ask for changes</button>' : '') + '</details>';
       var act = open || asked
-        ? '<div class="tq-act">' + (open ? '<button class="btn btn-primary wide" type="button" data-q="approve" data-v="' + z.version + '">Approve the quote</button>' : '<p>You asked for changes' + (z.change_request ? ': “' + esc(z.change_request) + '”' : '') + '. We will send a revised quote. You can still approve this one below.</p><button class="btn btn-primary wide" type="button" data-q="approve" data-v="' + z.version + '">Approve this quote</button>')
-          + '<label class="label" for="tq-why">If you reject it, tell us why (optional)</label><input id="tq-why" maxlength="200" autocomplete="off"><button class="btn btn-ghost wide" type="button" data-q="decline" data-v="' + z.version + '">Reject the quote</button>'
-          + (open ? '<label class="label" for="tq-chg">Want something changed? Tell us what.</label><textarea id="tq-chg" maxlength="500" rows="2" autocomplete="off"></textarea><button class="btn btn-ghost wide" type="button" data-q="changes" data-v="' + z.version + '">Ask for changes</button>' : '') + '</div>'
-        : '<p><b>' + (z.expired ? 'This quote has expired. Ask us for a fresh one.' : z.status === 'approved' ? 'You approved this quote.' : z.status === 'declined' ? 'You declined this quote.' : '') + '</b></p>';
-      return '<div class="card track-card tq"><h3>' + (z.version > 1 ? 'Revised quote' : 'Your quote') + ' <small>' + esc(badge) + '</small></h3>' + (z.quote_no ? '<p class="tq-no"><small>' + esc(z.quote_no) + (until ? ' · ' + (z.expired ? 'expired on ' : 'valid until ') + esc(until) : '') + '</small></p>' : '') + '<table class="tq-t"><tbody>' + items + sum + '</tbody></table><p><b>Estimated delivery:</b> ' + esc(z.eta_text || 'to be confirmed') + '</p>' + (z.terms ? '<p class="tq-terms"><small>' + esc(z.terms) + '</small></p>' : '') + act + '<p class="tq-msg" id="tqMsg" role="status" aria-live="polite"></p></div>';
+        ? '<div class="tq-act">' + (asked ? '<p>You asked for changes' + (z.change_request ? ': “' + esc(z.change_request) + '”' : '') + '. We will send a revised quote. You can still approve this one.</p>' : '') + '<button class="btn btn-primary wide tq-go" type="button" data-q="approve" data-v="' + z.version + '">' + (asked ? 'Approve this quote' : 'Approve the quote') + '</button><p class="tq-hint">Nothing starts until you approve. The work starts right after.</p>' + more + '</div>'
+        : z.status === 'approved' ? '<div class="tq-done"><b>You approved this quote' + (decided ? ' on ' + esc(decided) : '') + '.</b><p>The work can start now. We will keep this page up to date.</p></div>'
+        : '<p><b>' + (z.expired ? 'This quote has expired. Ask us for a fresh one.' : z.status === 'declined' ? 'You declined this quote.' : '') + '</b></p>';
+      return '<div class="card track-card tq"><h3>' + (z.version > 1 ? 'Revised quote' : 'Your quote') + ' <small class="tq-chip tq-' + tone + '">' + esc(badge) + '</small></h3>' + (z.quote_no ? '<p class="tq-no"><small>' + esc(z.quote_no) + (until ? ' · ' + (z.expired ? 'expired on ' : 'valid until ') + esc(until) : '') + '</small></p>' : '') + head + changes + '<table class="tq-t"><tbody>' + items + sum + '</tbody></table>' + (z.terms ? '<p class="tq-terms"><small>' + esc(z.terms) + '</small></p>' : '') + act + '<p class="tq-msg" id="tqMsg" role="status" aria-live="polite"></p></div>';
     }
     function draw(v) {
       var tl = v.visit, list = tl ? tl.steps : v.stages.map(function (s, i) { return { label: s, state: i < v.stage ? 'done' : i === v.stage ? 'current' : 'todo' }; });

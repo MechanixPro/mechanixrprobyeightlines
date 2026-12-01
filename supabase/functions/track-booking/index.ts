@@ -41,6 +41,8 @@ Deno.serve(async (req) => {
   } else {
     const { data } = await db.from('leads').select(COLS).or(refFilter(v!.ok ? v!.ref : '')).eq('phone', v!.ok ? v!.phone : '').is('deleted_at', null).maybeSingle();
     lead = data;
+  // The version before this one (lines and total), so the page can show what changed in a revised quote.
+  const prevQuote = quote.data ? await db.from('job_quotes').select('version,lines,total').eq('lead_id', lead.id).lt('version', (quote.data as any).version).neq('status', 'draft').order('version', { ascending: false }).limit(1).maybeSingle().then((r: any) => (r.data ? { version: r.data.version, lines: (Array.isArray(r.data.lines) ? r.data.lines : []).slice(0, 30).map((l: any) => ({ name: String(l?.name ?? '').slice(0, 80), amount: Number(l?.amount) || 0 })), total: Number(r.data.total) || 0 } : null), () => null) : null;
     if (!lead) return json(req, { error: NOT_FOUND }, 404);
   }
   const [svc, bike, mech, hand, quote, garage, refunds] = await Promise.all([
@@ -58,7 +60,7 @@ Deno.serve(async (req) => {
     service: (svc.data as { name?: string } | null)?.name ?? null,
     bike: b ? [b.brand && b.brand !== 'Other' ? b.brand : '', b.model].filter(Boolean).join(' ') : null, nick: b?.nickname ?? null,
     mechanic: (mech.data as { name?: string } | null)?.name ?? null, certified: (mech.data as { certified?: boolean } | null)?.certified,
-    doorVerified, secret, vehicle: lead.vehicle, quote: quote.data ? { ...discountedQuote(quote.data, lead), expired: (quote.data as any).status === 'sent' && !!(quote.data as any).valid_until && Date.parse((quote.data as any).valid_until) < Date.now() } as any : null, garage: (garage.data as { status?: string } | null)?.status ?? null, refunds: (refunds.data ?? []) as any,
+    doorVerified, secret, vehicle: lead.vehicle, quote: quote.data ? { ...discountedQuote(quote.data, lead), previous: prevQuote, expired: (quote.data as any).status === 'sent' && !!(quote.data as any).valid_until && Date.parse((quote.data as any).valid_until) < Date.now() } as any : null, garage: (garage.data as { status?: string } | null)?.status ?? null, refunds: (refunds.data ?? []) as any,
   });
   if (!token) return json(req, out);
   // After payment: the pieces only the holder of the private link gets (see journeyView).

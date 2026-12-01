@@ -673,3 +673,31 @@ table.grid tbody tr:hover{background:var(--surface3)}
 tr.row-link{cursor:pointer}tr.row-link:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 table.needs{table-layout:auto}
 #view button.kpi-btn{border:0;background:transparent;box-shadow:0 0 0 .5px var(--border)}#view button.kpi-btn:hover{background:var(--surface2);border:0}#view button.kpi-btn:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+:root{--ink-dark:#14161C;--tick-dark:#7DD3FC;--av0:#7C5CFC;--av1:#F2801F;--av2:#1D9A6C;--av3:#D6457A;--av4:#2F6FEB;--av5:#8A6D3B}
+
+/* notification panel under the bell */
+.who{position:relative}
+.bell-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:min(360px,92vw);background:var(--surface);border:var(--bw) solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);padding:6px;animation:mxRise var(--t-mid) var(--ease)}
+.bell-panel[hidden]{display:none}
+.bp-h{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px 8px;border-bottom:var(--bw) solid var(--border);margin-bottom:4px}
+.bp-h b{font-size:14px}.bp-h span{font-size:12px;color:var(--text3)}
+.bp-i{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:transparent;color:var(--text);font:500 13px/1.3 var(--font);text-align:left;cursor:pointer;transition:background var(--t-fast)}
+.bp-i:hover{background:var(--surface3)}.bp-i:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.bp-t{flex:1}.bp-i b{font-variant-numeric:tabular-nums}
+.bp-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:var(--text3)}
+.bp-dot.t-warn{background:var(--warn)}.bp-dot.t-good{background:var(--good)}.bp-dot.t-bad{background:var(--bad)}
+.bp-e{margin:0;padding:18px 12px;text-align:center;color:var(--text3);font-size:13px}
+
+/* Needs attention strip */
+.attn{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 16px}
+.attn-i{display:grid;gap:4px;padding:14px 16px;border:var(--bw) solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:background var(--t-fast),border-color var(--t-fast)}
+.attn-i:hover{background:var(--surface2);border-color:#D9D6CE}.attn-i:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.attn-i span{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.attn-i b{font:500 26px/1 var(--font);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.attn-i em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--accent-text)}
+.attn-i.ok em{color:var(--good-text)}.attn-i.ok b{color:var(--text3)}
+/* lined tables everywhere in Admin pages: header fill, rules under rows, light column lines (money tables keep their own sticky layout) */
+#view .scroll>table:not([class*="mt-"]),#view .card>table:not([class*="mt-"]),#view .table-wrap>table:not([class*="mt-"]){border:var(--bw) solid var(--border);border-radius:var(--radius-field);border-collapse:separate;border-spacing:0;overflow:hidden}
+#view .scroll>table:not([class*="mt-"]) th,#view .card>table:not([class*="mt-"]) th,#view .table-wrap>table:not([class*="mt-"]) th{background:var(--surface2)}
+#view .scroll>table:not([class*="mt-"]) th+th,#view .scroll>table:not([class*="mt-"]) td+td,#view .card>table:not([class*="mt-"]) th+th,#view .card>table:not([class*="mt-"]) td+td,#view .table-wrap>table:not([class*="mt-"]) th+th,#view .table-wrap>table:not([class*="mt-"]) td+td{border-left:var(--bw) solid var(--border)}
+#view .scroll>table:not([class*="mt-"]) tbody tr:nth-child(even),#view .card>table:not([class*="mt-"]) tbody tr:nth-child(even){background:var(--surface2)}

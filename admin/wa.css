@@ -57,3 +57,25 @@
   .wa-wrap{grid-template-columns:1fr} .wa-thread-pane,.wa-wrap.thread-open .wa-list-pane{display:none} .wa-wrap.thread-open .wa-thread-pane{display:flex;max-height:calc(100vh - 120px)}
   .wa-back{display:inline-flex} .wa-msg{max-width:90%} .wa-list-pane{max-height:none}
 }
+
+/* ---- reference match: a split inbox with avatars, dark outgoing bubbles, a pill composer ---- */
+.wa-list-pane,.wa-thread-pane{border-radius:var(--radius);box-shadow:none}
+.wa-list-pane{max-height:calc(100vh - 150px)}.wa-thread-pane{max-height:calc(100vh - 150px)}
+.wa-row{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;transition:background var(--t-fast)}
+.wa-col{display:grid;gap:3px;flex:1;min-width:0}
+.wa-row.on{background:var(--accent-bg);box-shadow:inset 3px 0 0 var(--accent)}
+.wa-row.unread .wa-name{font-weight:700}.wa-row .badge{margin-left:auto}
+.wa-av{display:inline-grid;place-items:center;flex:0 0 auto;width:36px;height:36px;border-radius:50%;color:var(--on-navy);font:700 12px/1 var(--font)}
+.wa-av.c0{background:var(--av0)}.wa-av.c1{background:var(--av1)}.wa-av.c2{background:var(--av2)}.wa-av.c3{background:var(--av3)}.wa-av.c4{background:var(--av4)}.wa-av.c5{background:var(--av5)}
+.wa-who2{display:flex;gap:12px;align-items:center}.wa-who2 h2{font-size:15px;font-weight:600}
+.wa-head{padding:12px 16px;background:var(--surface)}
+.wa-scroll{background:var(--surface2);padding:16px;gap:10px}
+.wa-msg{border-radius:14px 14px 14px 4px;box-shadow:none;border-color:var(--border);padding:9px 13px}
+.wa-msg.out{align-self:flex-end;background:var(--ink-dark);color:var(--on-navy);border-color:var(--ink-dark);border-radius:14px 14px 4px 14px}
+.wa-msg.out .wa-body,.wa-msg.out .wa-who{color:var(--on-navy)}.wa-msg.out .wa-foot{color:rgba(255,255,255,.65)}
+.wa-msg.out .tick.read{color:var(--tick-dark)}
+.wa-msg.failed{background:var(--bad-bg);border-color:var(--bad);color:var(--text)}.wa-msg.failed .wa-body,.wa-msg.failed .wa-who{color:var(--text)}
+.wa-composer{padding:12px 16px;background:var(--surface)}
+.wa-box textarea,.wa-notebox textarea{border-radius:16px;border-color:var(--border2)}
+.wa-search input{border-radius:10px;background:var(--surface3);border-color:transparent}
+.wa-search input:focus{background:var(--surface);border-color:var(--border2)}

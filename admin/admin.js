@@ -151,7 +151,49 @@ async function bootData() {
   } catch (e) { console.error('boot', e); $('#view').innerHTML = errorHtml('The admin panel could not load.', e, 'boot'); }
 }
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') { const q = document.getElementById('gq'); if (q && !document.getElementById('gsearch').hidden) { e.preventDefault(); q.focus(); q.select(); } } });
-document.addEventListener('click', (e) => { if (e.target.closest('#bell')) { S.tab = 'enquiries'; syncNav(); render(); } });
+// "Needs attention": the four things most likely to be waiting on a person, each opening the right page.
+function attnInner() {
+  const waiting = S.leads.filter((l) => l.status === 'new' && Date.now() - new Date(l.created_at) > 30 * 6e4 && new Date(l.created_at) > Date.now() - 864e5).length;
+  const items = [[paidNeedsMechanic(S.leads).length, 'Paid bookings with no partner', 'Assign now', 'dispatch'], [waiting, 'Enquiries waiting for a reply', 'Reply now', 'enquiries'], [bellState.estimates, 'Garage estimates to review', 'Review', 'garageapp'], [bellState.approved, 'Quotes approved by customers (24 h)', 'Open bookings', 'leads']];
+  return items.map(([n, l, a, t]) => `<button type="button" class="attn-i${n ? '' : ' ok'}" data-bell-tab="${t}"><span>${esc(l)}</span><b>${n}</b><em>${n ? esc(a) + ' →' : 'All clear'}</em></button>`).join('');
+}
+// Notification bell: what needs you right now, each line opens the right page. Estimates to review and customer decisions are fetched when the panel opens (and once a minute).
+const bellState = { at: 0, estimates: 0, approved: 0, declined: 0, changes: 0 };
+function bellItems() {
+  const waiting = S.leads.filter((l) => l.status === 'new' && Date.now() - new Date(l.created_at) > 30 * 6e4 && new Date(l.created_at) > Date.now() - 864e5).length;
+  return [
+    { n: waiting, text: 'Enquiries waiting for a reply', tab: 'enquiries', tone: 'warn' },
+    { n: bellState.estimates, text: 'Garage estimates to review', tab: 'garageapp', tone: 'warn' },
+    { n: bellState.approved, text: 'Customers approved a quote (last 24 h)', tab: 'leads', tone: 'good', soft: true },
+    { n: bellState.changes, text: 'Customers asked for changes to a quote', tab: 'leads', tone: 'warn' },
+    { n: bellState.declined, text: 'Customers declined a quote (last 24 h)', tab: 'leads', tone: 'bad' },
+    { n: paidNeedsMechanic(S.leads).length, text: 'Paid bookings with no partner yet', tab: 'dispatch', tone: 'warn' },
+    { n: openIssueCount(S.issues), text: 'Open customer issues', tab: 'issues', tone: 'bad' },
+    { n: S.kycWaiting || 0, text: 'Partners waiting for a KYC decision', tab: 'kyc', tone: 'warn' },
+  ];
+}
+function bellPaint() {
+  const items = bellItems(), total = items.filter((i) => !i.soft).reduce((t, i) => t + (i.n || 0), 0), bn = document.getElementById('bellN');
+  if (bn) { bn.textContent = total > 99 ? '99+' : String(total); bn.hidden = !total; }
+  const panel = document.getElementById('bellPanel'); if (!panel) return;
+  const live = items.filter((i) => i.n > 0);
+  panel.innerHTML = `<div class="bp-h"><b>Notifications</b><span>${total ? total + ' need you' : 'All clear'}</span></div>` + (live.length ? live.map((i) => `<button type="button" class="bp-i" data-bell-tab="${i.tab}"><span class="bp-dot t-${i.tone}"></span><span class="bp-t">${esc(i.text)}</span><b>${i.n}</b></button>`).join('') : '<p class="bp-e">Nothing is waiting for you.</p>');
+}
+async function bellLoad(force) {
+  if (!force && Date.now() - bellState.at < 60000) return; bellState.at = Date.now();
+  try { const r = await adminRpc('crm_garage_estimates_inbox', { p_status: 'submitted' }); bellState.estimates = Array.isArray(r) ? r.length : 0; } catch (e) { /* the line just stays at 0 */ }
+  try { const since = new Date(Date.now() - 864e5).toISOString(); const { data } = await sb.from('job_quotes').select('status,decided_at').in('status', ['approved', 'declined', 'changes_requested']).gte('decided_at', since).limit(200);
+    const c = { approved: 0, declined: 0, changes_requested: 0 }; (data || []).forEach((q) => { if (q.status in c) c[q.status]++; }); bellState.approved = c.approved; bellState.declined = c.declined; bellState.changes = c.changes_requested; } catch (e) { /* the lines stay at 0 */ }
+  bellPaint(); const a = document.getElementById('attnStrip'); if (a) a.innerHTML = attnInner();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#bell'), item = e.target.closest('[data-bell-tab]'), panel = document.getElementById('bellPanel');
+  if (item) { S.tab = item.dataset.bellTab; if (panel) panel.hidden = true; syncNav(); render(); return; }
+  if (b) { let p = panel; if (!p) { p = document.createElement('div'); p.id = 'bellPanel'; p.className = 'bell-panel'; p.setAttribute('role', 'region'); p.setAttribute('aria-label', 'Notifications'); b.closest('.who').appendChild(p); } p.hidden = !p.hidden; if (!p.hidden) { bellPaint(); bellLoad(true); } b.setAttribute('aria-expanded', String(!p.hidden)); return; }
+  if (panel && !panel.hidden && !e.target.closest('#bellPanel')) panel.hidden = true;
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const p = document.getElementById('bellPanel'); if (p && !p.hidden) { p.hidden = true; document.getElementById('bell')?.focus(); } } });
+setInterval(() => { if (!document.hidden && S.me) bellLoad(false); }, 60000);
 $('#view').addEventListener('click', (e) => { const b = e.target.closest('[data-retry]'); if (!b) return; if (b.dataset.retry === 'render') render(); else bootData(); });
 async function boot() {
   const { data: { user } } = await sb.auth.getUser();
@@ -374,7 +416,7 @@ function syncNav() {
   const bd = navBadges({ leads: S.leads, issues: S.issues });
   bd.paidOpen = paidNeedsMechanic(S.leads).length; bd.kyc = S.kycWaiting || 0;
   kycBadgeLoad();
-  { const n = bd.enquiries || 0, bn = document.getElementById('bellN'); if (bn) { bn.textContent = n > 99 ? '99+' : String(n); bn.hidden = !n; } }
+  try { bellPaint(); bellLoad(false); } catch (e) { /* the bell is decoration if it fails */ }
   document.querySelectorAll('[data-badge]').forEach((el) => { const n = bd[el.dataset.badge] || 0; el.textContent = n > 99 ? '99+' : String(n); el.hidden = !n; });
 }
 // The page chips sit right under the page title, as in the reference. A fresh copy of #subbar is placed after the title every time the page is redrawn (the original stays outside #view, hidden).
@@ -413,6 +455,7 @@ function dash() {
   const deltaChip = (now, before) => { const d = now - before; return `<em class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}">${d > 0 ? '+' + d : d < 0 ? String(d) : 'same'} vs yesterday</em>`; };
   return `<h1>Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${esc(S.me.name)}</h1>
   ${filterBar}
+  <div class="attn" id="attnStrip" aria-label="Needs attention">${attnInner()}</div>
   <section class="hero-dark" aria-label="Today at a glance"><div class="hero-l"><p class="hero-eyebrow">Today at a glance</p><p class="hero-line"><b>${bookedToday}</b> ${bookedToday === 1 ? 'booking' : 'bookings'} made today and <b>${waiting.length}</b> ${waiting.length === 1 ? 'enquiry is' : 'enquiries are'} waiting for a reply.</p></div>
     <dl class="hero-r"><div><dt>Made today</dt><dd>${bookedToday}</dd></div><div><dt>Enquiries today</dt><dd>${enqToday}</dd></div><div><dt>Needs a reply</dt><dd>${waiting.length}</dd></div><div><dt>Open issues</dt><dd>${openIssueCount(S.issues)}</dd></div></dl></section>
   <div class="kpis">

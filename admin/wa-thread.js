@@ -7,13 +7,20 @@ export const errorBox = (e, retry = 'retry') => `<div class="wa-state wa-err" ro
 
 export const paidChip = (paid) => (paid ? '<span class="chip good" title="Booking is paid">PAID</span>' : '');
 
+/** Initials in a coloured circle (the colour comes from the name, so a person keeps theirs). */
+export function avatarHtml(name) {
+  const n = String(name || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim(), parts = n.split(/\s+/).filter(Boolean), ini = ((parts[0] || '?')[0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  let h = 0; for (const ch of n) h = (h * 31 + ch.codePointAt(0)) % 6;
+  return `<span class="wa-av c${h}" aria-hidden="true">${esc(ini)}</span>`;
+}
+
 /** One compact conversation row (list on the left in Crew, table row in Admin uses its own markup). */
 export function convRowHtml(r, selected) {
   const name = r.name || phoneLabel(r.phone);
   return `<button type="button" class="wa-row${selected ? ' on' : ''}${r.unread ? ' unread' : ''}" data-phone="${esc(r.phone)}" aria-current="${selected ? 'true' : 'false'}">
-    <span class="wa-main"><b class="wa-name">${esc(name)}</b>${paidChip(r.paid)}${r.booking_id ? `<span class="chip soft">${esc(r.booking_id)}</span>` : ''}<span class="wa-time">${esc(timeLabel(r.last_message_at))}</span></span>
+    ${avatarHtml(name)}<span class="wa-col"><span class="wa-main"><b class="wa-name">${esc(name)}</b>${paidChip(r.paid)}${r.booking_id ? `<span class="chip soft">${esc(r.booking_id)}</span>` : ''}<span class="wa-time">${esc(timeLabel(r.last_message_at))}</span></span>
     <span class="wa-sub"><span class="wa-prev">${esc(r.last_preview || '')}</span>${r.unread ? `<span class="badge">${Number(r.unread)}</span>` : ''}</span>
-    <span class="wa-meta">${r.status === 'closed' ? '<span class="chip soft">Closed</span>' : r.assigned_name ? `<span class="chip soft">${esc(r.assigned_name)}</span>` : '<span class="chip warn">Unassigned</span>'}${r.waiting ? '<span class="chip late">Waiting on us</span>' : ''}${r.window_open ? '' : '<span class="chip soft">Template only</span>'}</span></button>`;
+    <span class="wa-meta">${r.status === 'closed' ? '<span class="chip soft">Closed</span>' : r.assigned_name ? `<span class="chip soft">${esc(r.assigned_name)}</span>` : '<span class="chip warn">Unassigned</span>'}${r.waiting ? '<span class="chip late">Waiting on us</span>' : ''}${r.window_open ? '' : '<span class="chip soft">Template only</span>'}</span></span></button>`;
 }
 
 export function listHtml(rows, selected) {
@@ -61,7 +68,7 @@ export function threadHtml(d, tpls) {
   const c = d.conversation, l = d.lead, chip = windowChip(c.last_inbound_at), mine = c.assigned_to && c.assigned_to === c.me;
   const rows = groupThread(d.items || [], d.notes || []);
   const aiState = c.ai_auto === true ? 'on' : c.ai_auto === false ? 'off' : (c.ai_global === false ? 'off (global)' : 'on (default)');
-  return `<header class="wa-head"><button type="button" class="btn sm ghost wa-back" data-wa-back aria-label="Back to conversations">Back</button><div><h2>${esc(c.name || phoneLabel(c.phone))}</h2><p class="muted small">${esc(phoneLabel(c.phone))}${l ? ` · <button type="button" class="linkish" data-wa="lead" data-lead="${esc(l.id)}">${esc(l.booking_id || l.ref || 'Open lead')}</button> ${paidChip(l.paid)}` : ''}</p></div>
+  return `<header class="wa-head"><button type="button" class="btn sm ghost wa-back" data-wa-back aria-label="Back to conversations">Back</button><div class="wa-who2">${avatarHtml(c.name || phoneLabel(c.phone))}<div><h2>${esc(c.name || phoneLabel(c.phone))}</h2><p class="muted small">${esc(phoneLabel(c.phone))}${l ? ` · <button type="button" class="linkish" data-wa="lead" data-lead="${esc(l.id)}">${esc(l.booking_id || l.ref || 'Open lead')}</button> ${paidChip(l.paid)}` : ''}</p></div></div>
     <div class="wa-tools"><span class="chip ${esc(chip.tone)}" role="status" data-wa-chip>${esc(chip.text)}</span>
     ${c.status === 'closed' ? `<button class="btn sm" type="button" data-wa="reopen">Reopen</button>` : `${mine ? '<span class="chip soft">Yours</span>' : `<button class="btn sm primary" type="button" data-wa="claim">${c.assigned_name ? 'Take over' : 'Claim'}</button>`}<button class="btn sm" type="button" data-wa="close">Close</button>`}
     <button class="btn sm ghost" type="button" data-wa="ai" title="AI auto reply for this chat">AI ${esc(aiState)}</button></div>${c.assigned_name && !mine ? `<p class="muted small">Handled by ${esc(c.assigned_name)}. The AI does not reply while a person holds this chat.</p>` : ''}${c.status === 'closed' ? `<p class="muted small">Closed${c.closed_reason ? ': ' + esc(c.closed_reason) : ''}. A new message from the customer reopens it.</p>` : ''}</header>
