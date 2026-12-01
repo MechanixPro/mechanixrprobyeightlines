@@ -306,3 +306,16 @@ body.g-dark-bg{background:var(--navy)}
 .g-est-quote{background:var(--card,#fff);border:1px solid var(--line,#e5e7eb)}
 .g-chg{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--warn-bg,#fff7ed)}
 .g-pend h2{margin:0 0 8px}
+
+/* job cards: a four-step bar, and readable status chips on the dark partner look */
+.g-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:10px}
+.g-steps i{display:block;height:6px;border-radius:99px;background:var(--surface3);position:relative}
+.g-steps i.done{background:var(--accent)}
+.g-steps i.now{background:var(--surface3);box-shadow:inset 0 0 0 2px var(--accent)}
+.g-dark .g-chip-new{background:var(--on-navy);color:var(--navy)}
+.g-dark .g-chip-work{background:var(--accent);color:var(--on-accent)}
+.g-dark .g-chip-ready{background:var(--good);color:var(--on-navy)}
+.g-dark .g-chip-received{background:var(--surface3);color:var(--on-navy)}
+.g-dark .g-steps i{background:color-mix(in srgb,var(--on-navy) 22%,var(--navy))}
+.g-dark .g-steps i.now{background:transparent}
+.g-dark .g-steps i.done{background:var(--accent)}

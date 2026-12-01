@@ -125,6 +125,12 @@
     var ringTimer = null;
     function stopRing() { if (ringTimer) { win.clearInterval(ringTimer); ringTimer = null; } }
     /* small pieces */
+    /** Four steps under each open job: New job, Vehicle received, In work, Ready. Done steps fill in; the current one is outlined. */
+    var STEP_ORDER = ['sent', 'received', 'in_work', 'ready'], STEP_NAME = ['New job', 'Received', 'In work', 'Ready'];
+    function stepBar(j) {
+      var at = STEP_ORDER.indexOf(j.status); if (at < 0) return null;
+      return el('span', { class: 'g-steps', role: 'img', 'aria-label': 'Progress: ' + STEP_NAME[at] + ', step ' + (at + 1) + ' of 4' }, STEP_NAME.map(function (n, i) { return el('i', { class: i < at ? 'done' : i === at ? 'now' : '', 'data-n': n }); }));
+    }
     var chip = function (job) { return el('span', { class: 'g-chip g-chip-' + (CHIP[job.status] || 'new'), text: job.status_label }); };
     var notice = function (kind, text) { return el('p', { class: 'g-note g-note-' + kind, role: kind === 'err' ? 'alert' : 'status', text: text }); };
     var retryCard = function (text, fn) { return el('div', { class: 'g-card g-center' }, [el('p', { text: text }), el('button', { class: 'g-btn g-btn-primary', type: 'button', onclick: fn, text: 'Retry' })]); };
@@ -341,7 +347,8 @@
             el('span', { class: 'g-rj-top' }, [el('b', { text: j.vehicle + (j.reg_no ? ' · ' + j.reg_no : '') }), chip(j)]),
             el('span', { class: 'g-rj-work', text: j.work }),
             el('span', { class: 'g-rj-meta', text: (j.tab === 'done' ? '' : rb ? 'Return by ' + rb : 'Return time not set') + (j.tab === 'done' ? '' : ' · ') + j.customer_first_name + (j.booking_id ? ' · ' + j.booking_id : '') }),
-            j.quote && j.tab !== 'done' ? el('span', { class: 'g-rj-q', text: j.quote.label }) : null])]);
+            j.quote && j.tab !== 'done' ? el('span', { class: 'g-rj-q', text: j.quote.label }) : null,
+            j.tab !== 'done' ? stepBar(j) : null])]);
         })));
       }
       shell(body, 'jobs');
