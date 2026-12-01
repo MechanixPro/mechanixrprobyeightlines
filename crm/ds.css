@@ -966,3 +966,14 @@ body.admin .gd>.flow-muted:first-of-type{margin-top:0}
 .kv-row .kv-name{font:700 16px/1.2 var(--font)}.kv-row .kv-sub{font-size:13px;color:var(--text3)}.kv-row .kv-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .kv-row .kv-link{flex:none;width:auto !important;border-radius:999px;min-height:36px;padding:0 14px;font-size:13px;font-weight:600;background:var(--surface2);border-color:transparent}
 .gd-lines{width:100%;border-collapse:collapse;margin:8px 0}.gd-lines td{padding:7px 10px;border-bottom:var(--bw) solid var(--border)}.gd-lines tr:last-child td{border-bottom:0}.gd-lines td:first-child{color:var(--text3);width:90px}.gd-lines td.gd-n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+
+/* Crew screens inside Admin: one title, segmented filters, neat tools row and table headers */
+.crew-dup{display:none}.view-head h1:has(>.crew-dup):not(:has(.count)){display:none}
+body.admin .filters{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;background:var(--surface2);border:var(--bw) solid var(--border);margin:6px 0 12px}
+body.admin .filters .chip.pick{border:0;background:transparent;color:var(--text2);font-weight:600;min-height:34px;padding:0 14px;border-radius:999px;box-shadow:none}
+body.admin .filters .chip.pick.on{background:var(--ink-dark,#14181f);color:#fff}
+body.admin .filters .chip.pick b{margin-left:4px;opacity:.7}
+body.admin .view-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+body.admin .view-tools input[type=date],body.admin .view-tools select{height:38px;min-height:38px;border-radius:10px}
+body.admin .view-tools label{display:flex;align-items:center;gap:6px}
+body.admin .table-wrap th.n{text-align:right;font:inherit;letter-spacing:inherit}

@@ -24,6 +24,8 @@ export async function mountCrew(tab, root, deps) {
     };
     const holder = document.createElement('div'); holder.style.display = 'contents';
     await mod.render(holder, ctx); root.replaceChildren(holder);
+    // The shell already shows this screen's title above the tabs, so the page's own title text is hidden (a count beside it stays).
+    if (document.querySelector('#view > .view-head h1, #view > h1')) { const inner = holder.querySelector('.view-head h1'); if (inner) [...inner.childNodes].forEach((n) => { if (n.nodeType === 3) { const sp = document.createElement('span'); sp.className = 'crew-dup'; sp.textContent = n.textContent; n.replaceWith(sp); } }); }
   } catch (e) {
     console.error('crew screen', tab, e);
     root.innerHTML = '<div class="empty"><p><b>This screen could not be shown.</b></p><p class="muted small">' + String((e && e.message) || e).replace(/[<>&]/g, '') + '</p><button class="btn btn-ghost" type="button" id="crewRetry">Try again</button></div>';
