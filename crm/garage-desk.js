@@ -138,10 +138,10 @@ export function createGarageDesk(deps) {
       const pick = lead ? '' : `<label class="flow-label" for="gd-lead">Booking</label><select id="gd-lead" name="lead"><option value="">Choose</option>${(bookings || []).map((b) => `<option value="${esc(b.id)}">${esc(b.booking_id || 'Booking')} · ${esc(b.first_name || '')} · ${esc(b.area || 'No area')}${b.bike ? ' · ' + esc(b.bike) : ''}</option>`).join('')}</select>`;
       const OTHER = '__other__', reassign = !!(moveFrom || re);
       return deps.dialog({ title: reassign ? 'Reassign this booking' : 'Assign a garage or partner', intro: lead ? esc([lead.booking_id, lead.area].filter(Boolean).join(' · ') || 'This booking') : 'Pick the booking and the garage. The garage sees the vehicle, the work and the first name only.',
-        body: `${pick}<label class="flow-label" for="gd-garage">Garage or partner</label><select id="gd-garage" name="garage"><option value="">Choose</option>${list.map(opt).join('')}<option value="${OTHER}">Other / outside partner</option></select>
-          <div data-gd-outside hidden><label class="flow-label" for="gd-out">Outside partner (name and area)</label><input id="gd-out" name="outside" maxlength="80" autocomplete="off"></div>
-          <label class="flow-label" for="gd-note">What was found and what is needed (optional)</label><input id="gd-note" name="note" maxlength="500" autocomplete="off">
-          <label class="flow-label" for="gd-eta">Return expected (optional)</label><input id="gd-eta" name="eta" type="datetime-local">`,
+        body: `<section class="dlg-sec"><h4>Who</h4>${pick}<label class="flow-label" for="gd-garage">Garage or partner</label><select id="gd-garage" name="garage"><option value="">Choose</option>${list.map(opt).join('')}<option value="${OTHER}">Other / outside partner</option></select>
+          <div data-gd-outside hidden><label class="flow-label" for="gd-out">Outside partner (name and area)</label><input id="gd-out" name="outside" maxlength="80" autocomplete="off"></div></section>
+          <section class="dlg-sec"><h4>Work and timing</h4><label class="flow-label" for="gd-note">What was found and what is needed (optional)</label><input id="gd-note" name="note" maxlength="500" autocomplete="off">
+          <label class="flow-label" for="gd-eta">Return expected (optional)</label><input id="gd-eta" name="eta" type="datetime-local"></section>`,
         submit: reassign ? 'Reassign' : 'Assign',
         onOpen: (f) => { f.garage.addEventListener('change', () => { f.querySelector('[data-gd-outside]').hidden = f.garage.value !== OTHER; }); },
         onSubmit: async (f, d) => {

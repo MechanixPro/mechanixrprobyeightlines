@@ -151,6 +151,20 @@ async function bootData() {
   } catch (e) { console.error('boot', e); $('#view').innerHTML = errorHtml('The admin panel could not load.', e, 'boot'); }
 }
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') { const q = document.getElementById('gq'); if (q && !document.getElementById('gsearch').hidden) { e.preventDefault(); q.focus(); q.select(); } } });
+// Live activity: the newest things that happened to bookings, from the data already loaded. Each line opens its booking.
+function activityCard() {
+  const ev = [];
+  for (const l of S.leads) {
+    const who = esc(l.name || bid(l)), ref = esc(bid(l));
+    if (l.created_at) ev.push({ at: l.created_at, tone: 'info', t: `New enquiry · ${who}`, sub: `${esc(svcName(l.service_id) || 'Enquiry')}${l.area ? ' · ' + esc(l.area) : ''}`, id: l.id });
+    if (l.confirm_paid_at) ev.push({ at: l.confirm_paid_at, tone: 'warn', t: `Booking confirmed · ${ref}`, sub: 'Confirmation fee paid', id: l.id });
+    if (l.paid_at) ev.push({ at: l.paid_at, tone: 'good', t: `Payment received · ${ref}`, sub: rupee(l.paid_amount || 0), id: l.id });
+    if (l.completed_at) ev.push({ at: l.completed_at, tone: 'good', t: `Job completed · ${ref}`, sub: who, id: l.id });
+  }
+  ev.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const top = ev.slice(0, 6);
+  return `<div class="card feed"><h3>Live activity</h3>${top.length ? `<ul>${top.map((e) => `<li><button type="button" class="feed-i" data-lead="${e.id}"><span class="dot t-${e.tone}"></span><span class="feed-t">${e.t}<small>${e.sub}</small></span><time>${when(e.at)}</time></button></li>`).join('')}</ul>` : '<p class="muted small">Nothing has happened yet today.</p>'}</div>`;
+}
 // "Needs attention": the four things most likely to be waiting on a person, each opening the right page.
 function attnInner() {
   const waiting = S.leads.filter((l) => l.status === 'new' && Date.now() - new Date(l.created_at) > 30 * 6e4 && new Date(l.created_at) > Date.now() - 864e5).length;
@@ -452,6 +466,9 @@ function dash() {
   const funnel = STATUSES.filter((s) => s !== 'scheduled').map((s) => [s, week.filter((l) => (s === 'paid' ? ['paid', 'scheduled'].includes(l.status) : l.status === s)).length]);   // one Booked row: paid and scheduled together
   const yDay = isoDay(new Date(Date.now() - 864e5)), bookedToday = S.leads.filter((l) => isBookedLead(l) && madeToday(l)).length, bookedYest = S.leads.filter((l) => isBookedLead(l) && isoDay(madeAt(l)) === yDay).length;
   const enqToday = S.leads.filter(enquiredToday).length, enqYest = S.leads.filter((l) => !isBookedLead(l) && isoDay(l.created_at) === yDay).length;
+  // seven day counts (oldest first) for the little trend line in a tile
+  const daily = (pick, at) => { const days = [...Array(7)].map((_, i) => isoDay(new Date(Date.now() - (6 - i) * 864e5))); return days.map((d) => S.leads.filter((l) => pick(l) && isoDay(at(l)) === d).length); };
+  const sparkSvg = (v) => { const mx = Math.max(1, ...v), pts = v.map((n, i) => `${Math.round(i * 14)},${Math.round(22 - (n / mx) * 20)}`).join(' '); return `<svg class="kpi-spark" viewBox="0 0 84 24" aria-hidden="true"><title>Last 7 days</title><polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"/></svg>`; };
   const deltaChip = (now, before) => { const d = now - before; return `<em class="delta ${d > 0 ? 'up' : d < 0 ? 'down' : 'flat'}">${d > 0 ? '+' + d : d < 0 ? String(d) : 'same'} vs yesterday</em>`; };
   return `<h1>Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${esc(S.me.name)}</h1>
   ${filterBar}
@@ -459,8 +476,8 @@ function dash() {
   <section class="hero-dark" aria-label="Today at a glance"><div class="hero-l"><p class="hero-eyebrow">Today at a glance</p><p class="hero-line"><b>${bookedToday}</b> ${bookedToday === 1 ? 'booking' : 'bookings'} made today and <b>${waiting.length}</b> ${waiting.length === 1 ? 'enquiry is' : 'enquiries are'} waiting for a reply.</p></div>
     <dl class="hero-r"><div><dt>Made today</dt><dd>${bookedToday}</dd></div><div><dt>Enquiries today</dt><dd>${enqToday}</dd></div><div><dt>Needs a reply</dt><dd>${waiting.length}</dd></div><div><dt>Open issues</dt><dd>${openIssueCount(S.issues)}</dd></div></dl></section>
   <div class="kpis">
-    <button type="button" class="kpi kpi-btn" data-kpi="bookedToday" aria-label="Bookings made today, open the list"><b>${bookedToday}</b><span>Bookings made today</span>${deltaChip(bookedToday, bookedYest)}</button>
-    <button type="button" class="kpi kpi-btn" data-kpi="enqToday" aria-label="Enquiries today, open the list"><b>${enqToday}</b><span>Enquiries today</span>${deltaChip(enqToday, enqYest)}</button>
+    <button type="button" class="kpi kpi-btn" data-kpi="bookedToday" aria-label="Bookings made today, open the list"><b>${bookedToday}</b><span>Bookings made today</span>${deltaChip(bookedToday, bookedYest)}${sparkSvg(daily((l) => isBookedLead(l), madeAt))}</button>
+    <button type="button" class="kpi kpi-btn" data-kpi="enqToday" aria-label="Enquiries today, open the list"><b>${enqToday}</b><span>Enquiries today</span>${deltaChip(enqToday, enqYest)}${sparkSvg(daily((l) => !isBookedLead(l), (l) => l.created_at))}</button>
     <div class="kpi"><b>${openIssueCount(S.issues)}</b><span>Open issues</span></div>
     <div class="kpi"><b>${week.filter(isBookedLead).length}</b><span>Confirmed bookings: ${rl}</span></div>
     <div class="kpi"><b>${week.filter((l) => !isBookedLead(l)).length}</b><span>Enquiries not booked: ${rl}</span></div>
@@ -468,7 +485,8 @@ function dash() {
     <div class="kpi"><b>${rupee(paidWeek.reduce((s, l) => s + (l.paid_amount || 0), 0))}</b><span>Collected online (${rl})</span></div>
     <div class="kpi"><b>${L.filter((l) => l.status === 'payment_sent').length}</b><span>Waiting for payment</span></div>
   </div>
-  ${waiting.length ? `<div class="card" style="margin-bottom:16px;border:1.5px solid var(--ember)"><h3>Needs a reply (${waiting.length})</h3><div class="scroll"><table class="grid needs"><thead><tr><th>Ref</th><th>Customer</th><th>Service</th><th>Area</th><th>Received</th><th class="num">Waiting</th></tr></thead><tbody>${waiting.slice(0, 8).map((l) => { const m = Math.max(0, Math.round((Date.now() - new Date(l.created_at)) / 60000)), w = m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; return `<tr class="row-link" data-lead="${l.id}" tabindex="0"><td class="ref"><b>${esc(bid(l))}</b></td><td>${esc(l.name || '–')}</td><td>${esc(svcName(l.service_id) || '–')}</td><td>${esc(l.area || '–')}</td><td>${when(l.created_at)}</td><td class="num"><b>${w}</b></td></tr>`; }).join('')}</tbody></table></div>${waiting.length > 8 ? `<p class="small muted" style="margin:8px 0 0">Showing 8 of ${waiting.length}. Open Enquiries for the rest.</p>` : ''}</div>` : ''}
+  <div class="dash-two">  ${waiting.length ? `<div class="card" style="margin-bottom:16px;border:1.5px solid var(--ember)"><h3>Needs a reply (${waiting.length})</h3><div class="scroll"><table class="grid needs"><thead><tr><th>Ref</th><th>Customer</th><th>Service</th><th>Area</th><th>Received</th><th class="num">Waiting</th></tr></thead><tbody>${waiting.slice(0, 8).map((l) => { const m = Math.max(0, Math.round((Date.now() - new Date(l.created_at)) / 60000)), w = m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; return `<tr class="row-link" data-lead="${l.id}" tabindex="0"><td class="ref"><b>${esc(bid(l))}</b></td><td>${esc(l.name || '–')}</td><td>${esc(svcName(l.service_id) || '–')}</td><td>${esc(l.area || '–')}</td><td>${when(l.created_at)}</td><td class="num"><b>${w}</b></td></tr>`; }).join('')}</tbody></table></div>${waiting.length > 8 ? `<p class="small muted" style="margin:8px 0 0">Showing 8 of ${waiting.length}. Open Enquiries for the rest.</p>` : ''}</div>` : ''}
+  ${activityCard()}</div>
   <div class="split2"><div class="card"><h3>Pipeline (${rl})</h3>${bars(funnel)}</div><div class="card"><h3>Where enquiries come from</h3>${bars(by('utm'))}<h3 style="margin-top:14px">Top areas</h3>${bars(by('area'))}</div></div>
   ${sourcesCard(week, rl)}
   ${conversionCard(week, rl)}`;

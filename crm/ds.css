@@ -701,3 +701,22 @@ table.needs{table-layout:auto}
 #view .scroll>table:not([class*="mt-"]) th,#view .card>table:not([class*="mt-"]) th,#view .table-wrap>table:not([class*="mt-"]) th{background:var(--surface2)}
 #view .scroll>table:not([class*="mt-"]) th+th,#view .scroll>table:not([class*="mt-"]) td+td,#view .card>table:not([class*="mt-"]) th+th,#view .card>table:not([class*="mt-"]) td+td,#view .table-wrap>table:not([class*="mt-"]) th+th,#view .table-wrap>table:not([class*="mt-"]) td+td{border-left:var(--bw) solid var(--border)}
 #view .scroll>table:not([class*="mt-"]) tbody tr:nth-child(even),#view .card>table:not([class*="mt-"]) tbody tr:nth-child(even){background:var(--surface2)}
+
+/* dashboard: trend lines in tiles, the activity feed next to Needs a reply */
+.kpi{position:relative}
+.kpi-spark{position:absolute;right:14px;bottom:14px;width:72px;height:22px;color:var(--accent)}
+.dash-two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start;margin:0 0 16px}
+.dash-two>.card{margin:0!important}
+@media(max-width:1000px){.dash-two{grid-template-columns:1fr}}
+.feed ul{list-style:none;margin:0;padding:0}.feed li{list-style:none;border-bottom:var(--bw) solid var(--border)}.feed li:last-child{border:0}
+.feed-i{display:flex;align-items:flex-start;gap:10px;width:100%;padding:10px 4px;border:0;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer;border-radius:8px;transition:background var(--t-fast)}
+.feed-i:hover{background:var(--surface2)}.feed-i:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.feed-t{flex:1;min-width:0;font-size:13px}.feed-t small{display:block;color:var(--text3);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed time{font-size:12px;color:var(--text3);white-space:nowrap}
+.feed .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:0 0 auto;background:var(--text3)}
+.feed .dot.t-info{background:var(--info)}.feed .dot.t-warn{background:var(--warn)}.feed .dot.t-good{background:var(--good)}
+/* dialog sections: Who / Work / Timing, as in the reference */
+.dlg-sec{border:var(--bw) solid var(--border);border-radius:var(--radius);padding:14px 16px;margin:12px 0}
+.dlg-sec>h4{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+.dlg-sec .flow-label:first-of-type{margin-top:0}
+.kpi-spark{width:52px}
