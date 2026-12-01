@@ -1004,3 +1004,17 @@ body.admin #view section.card .lead-card>p{grid-column:1}
 body.admin #view section.card .lead-card>.lc-meta{grid-column:2;grid-row:1/span 3;display:flex;gap:8px;align-items:center}
 body.admin #view section.card .lead-card h2{font-size:15px;margin:0}
 @media(max-width:700px){body.admin #view section.card .lead-card{grid-template-columns:1fr}body.admin #view section.card .lead-card>.lc-meta{grid-column:1;grid-row:auto}}
+
+/* Customers: premium table, aligned columns, calmer duplicates bar (Admin only) */
+body.admin .cu-table{border-radius:16px;box-shadow:0 1px 2px rgba(20,24,31,.04)}
+body.admin .cu-h,body.admin .cu-r{grid-template-columns:minmax(0,1.5fr) 9.5em minmax(0,.8fr) 4.6em 4.4em 5.6em;gap:0 10px;padding:12px 14px}
+body.admin .cu-h{font-size:10.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--text3)}
+body.admin .cu-h>span,body.admin .cu-r>span{text-align:left}
+body.admin .cu-h>.num,body.admin .cu-r>.num,body.admin .cu-r>.cu-n,body.admin .cu-r>.cu-paid{text-align:right}
+body.admin .cu-r{border-top-color:var(--border)}
+body.admin .cu-r.on{background:var(--surface2);box-shadow:inset 3px 0 0 var(--ember,#F2801F)}
+body.admin .cu-phone,body.admin .cu-bike,body.admin .cu-last{color:var(--text2);font-size:13px}
+body.admin .dp-det{border-radius:16px;box-shadow:none;margin:14px 0 16px}
+body.admin .dp-det>summary{font-weight:600;font-size:14px;color:var(--text2);min-height:44px;display:flex;align-items:center}
+body.admin .cu-tools input{border-radius:12px}
+body.admin .cu-detail{border-radius:16px}
