@@ -821,3 +821,14 @@ button.row[data-lead]{padding-top:14px;padding-bottom:14px}
   .ml-card:not(.is-open){display:none}.ml-card.is-open>.ml-head{display:none}
 }
 .ml-table .bk-name{display:grid;gap:3px}
+
+/* Invoice: printable sheet left, controls right (desktop); stacked on phones; controls never print */
+.inv-side{display:grid;gap:12px}
+.inv-side>.card{margin:0}
+@media(min-width:900px) and (hover:hover){
+  .inv-paper.inv-split{width:min(1140px,100%);display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start;background:transparent;box-shadow:none;padding:0;border-radius:0;color:inherit}
+  .inv-split .inv-sheet{position:relative;background:#fff;color:#14295A;border-radius:20px;padding:30px 30px 24px;box-shadow:0 20px 60px rgba(0,0,0,.22)}
+  .inv-split .inv-side{background:var(--surface);border-radius:20px;padding:18px;position:sticky;top:0;max-height:calc(100vh - 48px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.22)}
+  .inv-split .inv-stamp{bottom:130px}
+}
+@media print{.inv-paper.inv-split{display:block !important;background:none;padding:0}.inv-side{display:none !important}.inv-split .inv-sheet{padding:0;box-shadow:none;border-radius:0}}

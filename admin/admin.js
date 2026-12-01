@@ -2429,6 +2429,12 @@ async function openInvoice(lead, opts = {}) {
     <div class="inv-actions"><button class="btn btn-primary btn-sm" type="button" data-act="invPrint">Print or save as PDF</button><button class="btn btn-ghost btn-sm" type="button" data-act="invEdit">Correct this invoice</button><button class="btn btn-ghost btn-sm" type="button" data-act="invxOpen">Separate invoice for extra work</button><button class="btn btn-dark btn-sm" type="button" data-act="invEmail">Email to customer</button><button class="btn btn-ghost btn-sm" type="button" data-act="invClose">Close</button></div>
   </div>`;
   document.body.appendChild(el);
+  { // desktop: the printable invoice on the left, the controls (customer details, cut, discount, edit, actions) in a panel on the right
+    const paper = el.querySelector('.inv-paper'), sheet = document.createElement('div'), side = document.createElement('aside');
+    sheet.className = 'inv-sheet'; side.className = 'inv-side'; side.setAttribute('aria-label', 'Invoice controls');
+    [...paper.children].forEach((n) => (n.matches('.inv-head,.inv-to,.inv-table,.inv-tot,.inv-stamp,.inv-foot') ? sheet : side).appendChild(n));
+    paper.append(sheet, side); paper.classList.add('inv-split');
+  }
   const reveal = () => { const g = el.querySelector('.inv-gen'); if (g) g.remove(); const paper = el.querySelector('.inv-paper'); paper.hidden = false; paper.classList.add('in'); el.querySelectorAll('.inv-tot [data-to]').forEach((d) => countUp(d, +d.dataset.to, 900)); el.querySelector('[data-act="invPrint"]').focus(); if (opts.edit) { const box = el.querySelector('#invEditBox'); if (box) { box.hidden = false; box.scrollIntoView({ block: 'center' }); } } };
   if (reduce) reveal(); else setTimeout(reveal, 1900);
 }
