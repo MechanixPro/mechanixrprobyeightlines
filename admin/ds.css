@@ -765,3 +765,34 @@ button.row[data-lead]{padding-top:14px;padding-bottom:14px}
   #view .list>button.row[data-lead]:hover{background:var(--surface2)}
   #view .list>button.row[data-lead]>span:last-child{text-align:right}
 }
+
+/* Bookings as a table (desktop); the cards stay for phones */
+.st{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--radius-pill);font:600 12px/1.5 var(--font);white-space:nowrap}
+.st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.s-g{background:var(--good-bg);color:var(--good-text)}.s-w{background:var(--warn-bg);color:var(--warn-text)}.s-b{background:var(--info-bg);color:var(--info-text)}.s-r{background:var(--bad-bg);color:var(--bad-text)}.s-n{background:var(--surface3);color:var(--text2)}
+.av{display:inline-grid;place-items:center;flex:0 0 auto;width:28px;height:28px;border-radius:50%;color:var(--on-navy);font:700 11px/1 var(--font)}
+.av.c0{background:var(--av0)}.av.c1{background:var(--av1)}.av.c2{background:var(--av2)}.av.c3{background:var(--av3)}.av.c4{background:var(--av4)}.av.c5{background:var(--av5)}
+.rowact{display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap}
+.mini{display:inline-flex;align-items:center;min-height:28px;padding:0 12px;border:var(--bw) solid var(--border);border-radius:var(--radius-pill);background:var(--surface);color:var(--text2);font:600 12px/1 var(--font);text-decoration:none;cursor:pointer;white-space:nowrap;transition:background var(--t-fast)}
+.mini:hover{background:var(--surface3)}.mini.wa{background:var(--good-bg);color:var(--good-text);border-color:transparent}
+.bk-tablewrap{display:none}
+@media(min-width:900px) and (hover:hover){
+  #list .bk-cards{display:none}#list .bk-tablewrap{display:block}
+  table.bk-table{width:100%;table-layout:auto;overflow:visible}
+  table.bk-table th{position:sticky;top:0;z-index:2}
+  table.bk-table td{white-space:nowrap;vertical-align:middle}
+  table.bk-table td small{display:block;color:var(--text3);font-size:11.5px;margin-top:1px}
+  .bk-cell{display:flex;align-items:center;gap:10px}.bk-name b{font-weight:600}
+  tr.bk-row.is-paid td:first-child{box-shadow:inset 3px 0 0 var(--good)}tr.bk-row.is-cancelled{opacity:.7}
+  tr.bk-row.picked{background:var(--accent-bg)}tr.bk-row.is-open{background:var(--accent-bg)}
+  tr.bk-grp td{background:var(--surface3);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text2);padding:8px 14px}
+  tr.bk-grp .count{margin-left:6px}
+}
+
+@media(min-width:900px) and (hover:hover){
+  #list .bk-tablewrap{overflow-x:auto}
+  table.bk-table th,table.bk-table td{padding:10px 10px}
+  table.bk-table td.bk-act{padding-right:12px}
+  table.bk-table .st{padding:2px 8px}
+  .bk-act .mini{padding:0 10px}
+}
