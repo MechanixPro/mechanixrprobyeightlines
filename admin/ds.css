@@ -796,3 +796,12 @@ button.row[data-lead]{padding-top:14px;padding-bottom:14px}
   table.bk-table .st{padding:2px 8px}
   .bk-act .mini{padding:0 10px}
 }
+
+/* Partners as a table (desktop) */
+.pv-tablewrap{display:none}
+.pv-split{display:grid;gap:4px;min-width:150px}.pv-split small{color:var(--text3);font-size:11.5px}.pv-split .splitbar{margin:0}
+.pv-more{position:relative}.pv-more summary{list-style:none;cursor:pointer}.pv-more summary::-webkit-details-marker{display:none}
+.pv-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:grid;min-width:160px;padding:6px;background:var(--surface);border:var(--bw) solid var(--border);border-radius:var(--radius-field);box-shadow:var(--shadow-lg)}
+.pv-menu button{border:0;background:transparent;text-align:left;padding:9px 12px;border-radius:8px;font:500 13px/1.2 var(--font);color:var(--text);cursor:pointer}.pv-menu button:hover{background:var(--surface3)}.pv-menu .pv-del{color:var(--bad-text)}
+@media(min-width:900px) and (hover:hover){.pv-cards{display:none}.pv-tablewrap{display:block}}
+.view-head>p{flex-basis:100%;order:3;margin-top:0}

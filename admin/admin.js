@@ -584,7 +584,7 @@ function openCustomer(id) {
 
 /* ---------- garage app (partner garages): the shared desk fills #gdRoot ---------- */
 function garageapp() { return '<div id="gdRoot"></div>'; }
-function garages() { return '<div class="view-head"><h2>Partners</h2><p class="muted">Garages and mechanics in one list. Filter by type, open one to edit it, see its revenue split and its ledger. Deleted garages can be brought back.</p></div><div id="gvRoot"></div>'; }
+function garages() { return '<h1>Partners</h1><p class="muted">Garages and mechanics in one list. Filter by type, open one to edit it, see its revenue split and its ledger. Deleted garages can be brought back.</p><div id="gvRoot"></div>'; }
 function kyc() { return '<div class="view-head"><h2>Partner KYC</h2><p class="muted">Check the documents of garages and mechanics who are applying, approve them, then take them live.</p></div><div id="kycRoot"></div>'; }
 function whatsapp() { return '<div id="waRoot"></div>'; }
 const waDesk = createWaDesk({ sb, url: C.supabaseUrl, anonKey: C.supabaseAnonKey, toast: (m, bad) => toast(m, bad ? 6000 : 2600) });
@@ -2760,3 +2760,6 @@ new MutationObserver((recs) => { for (const r of recs) for (const n of r.addedNo
   box.prepend(x); } }).observe(document.body, { childList: true, subtree: true });
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('tr.row-link')) e.target.click(); });
+
+// The 'More' menu on a partner row closes when you pick an item or click elsewhere.
+document.addEventListener('click', (e) => { document.querySelectorAll('.pv-more[open]').forEach((d) => { if (!d.contains(e.target) || e.target.closest('.pv-menu button')) d.removeAttribute('open'); }); });
