@@ -832,3 +832,11 @@ button.row[data-lead]{padding-top:14px;padding-bottom:14px}
   .inv-split .inv-stamp{bottom:130px}
 }
 @media print{.inv-paper.inv-split{display:block !important;background:none;padding:0}.inv-side{display:none !important}.inv-split .inv-sheet{padding:0;box-shadow:none;border-radius:0}}
+
+/* Invoices list: one clean filter bar, actions on the right */
+.inv-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}
+.inv-bar select,.inv-bar input[type=date]{width:auto;flex:0 0 142px;min-width:0;height:40px}
+.inv-bar input[type=search]{flex:1 1 90px;min-width:90px;height:40px}
+.inv-bar .btn{white-space:nowrap;min-height:40px}
+.inv-bar [data-act=invRegisterCsv]{margin-left:auto}
+.inv-bar input[type=search]{min-width:0 !important;width:auto !important;flex:1 1 90px !important}.inv-bar .btn{flex:0 0 auto}
