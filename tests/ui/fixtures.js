@@ -67,6 +67,13 @@ const crewHandlers = {
   crm_conversion_rows: () => convRows,
   crm_quote_counts: () => ({ quotes_sent: 8, approved: 5, declined: 1, work_started: 4, delivered: 3 }),
   crm_dispatch_list: () => dispatch,
+  crm_cancellations_list: () => ({
+    requests: [{ lead_id: 'lead-5', booking_id: 'MP-2611-0005', first_name: '[Customer Name 5]', area: 'Indiranagar', date: '2026-12-06', slot: 'morning', paid: 49, body: '[Customer message asking to cancel]' }],
+    cancelled: [
+      { lead_id: 'lead-6', booking_id: 'MP-2611-0006', first_name: '[Customer Name 6]', kind: 'customer', reason: '[Reason]', refund_due: 99, refund_outstanding: 99 },
+      { lead_id: 'lead-7', booking_id: 'MP-2611-0007', first_name: '[Customer Name 7]', kind: 'company', reason: '[Reason]', refund_due: 49, refund_outstanding: 0 },
+    ],
+  }),
   crm_service_watch: () => [
     { rule: 'not_accepted', severity: 'red', lead_id: 'lead-6', ref: 'L-A1B2C3', name: '[Customer Name 1]', phone: '9000000011', area: 'HSR Layout', vehicle_service: 'bike Basic service', slot: '2027-01-12 morning', minutes: 42, detail: 'Sent to the garage, not opened yet', mechanic_name: null, garage_name: '[Garage Name 1]', garage_id: 'g1', technician_phone: null, garage_phone: '9000000021', amount: 1180, paid: false, payment_requested: false },
     { rule: 'no_eta', severity: 'red', lead_id: 'lead-5', ref: 'L-D4E5F6', name: '[Customer Name 2]', phone: '9000000012', area: 'Indiranagar', vehicle_service: 'car Brake repair', slot: '2027-01-11 asap', minutes: 300, detail: 'Vehicle at the garage, no estimated completion date', mechanic_name: '[Mechanic 1]', garage_name: '[Garage Name 2]', technician_phone: '9000000031', garage_phone: '9000000022', amount: 4200, paid: false, payment_requested: false },
@@ -143,7 +150,7 @@ adminTables.dense = { leads: adminLeads.concat(bulkLeads), customers: adminTable
 const adminRpc = {
   crm_import_leads_csv: (a) => ({ added: ((a && a.p_rows) || []).length, skipped: 0 }),
   crm_duplicate_customers: crewHandlers.crm_duplicate_customers, crm_customer_summary: crewHandlers.crm_customer_summary,
-  crm_lead: crewHandlers.crm_lead, crm_dispatch_list: crewHandlers.crm_dispatch_list, crm_service_watch: crewHandlers.crm_service_watch, crm_tech_seen: crewHandlers.crm_tech_seen, crm_open_issues: crewHandlers.crm_open_issues, crm_mechanic_picker: crewHandlers.crm_mechanic_picker,
+  crm_lead: crewHandlers.crm_lead, crm_dispatch_list: crewHandlers.crm_dispatch_list, crm_service_watch: crewHandlers.crm_service_watch, crm_cancellations_list: crewHandlers.crm_cancellations_list, crm_tech_seen: crewHandlers.crm_tech_seen, crm_open_issues: crewHandlers.crm_open_issues, crm_mechanic_picker: crewHandlers.crm_mechanic_picker,
   crm_targets_progress: crewHandlers.crm_targets_progress, crm_targets_set: crewHandlers.crm_targets_set, crm_paid_badges: crewHandlers.crm_paid_badges, crm_confirmation: crewHandlers.crm_confirmation, crm_notifications: crewHandlers.crm_notifications, crm_quote_get: crewHandlers.crm_quote_get, crm_booking_updates: crewHandlers.crm_booking_updates, crm_tech_location: crewHandlers.crm_tech_location,
 };
 

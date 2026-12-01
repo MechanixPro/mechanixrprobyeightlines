@@ -7,7 +7,7 @@ const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 const SLOT = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', asap: 'As soon as possible' };
 
 export async function render(root, ctx) {
-  const d = await rpc('crm_cancellations_list'); const reqs = d.requests || [], done = d.cancelled || [];
+  const d = (await rpc('crm_cancellations_list')) || {}; const reqs = d.requests || [], done = d.cancelled || [];
   const owed = done.filter((c) => c.refund_outstanding > 0), total = owed.reduce((s, c) => s + c.refund_outstanding, 0);
   const canRefund = typeof ctx.openRefund === 'function', canRefundNow = typeof ctx.refundNow === 'function';   // Admin only: Crew's host provides neither
   root.innerHTML = `${head('Cancellations', 'Customers asking to cancel, cancelled bookings, and refunds still to be paid. A refund is approved and recorded by an Admin; the money goes back through the payment gateway dashboard or the original method.')}

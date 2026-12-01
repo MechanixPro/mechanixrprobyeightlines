@@ -990,3 +990,17 @@ body.admin .table-wrap th.n{text-align:right;font:inherit;letter-spacing:inherit
 /* Tickets and RSA rows: breathing room between tags */
 body.admin .tk-row,body.admin .rsa-row{padding:14px 18px}
 .iss-table th.num,.pin-table th.num,.ml-table th.num{font:inherit;letter-spacing:inherit;text-align:right}
+
+/* Cancellations: sections with clean rows (no box inside a box) */
+body.admin #view .view-head+section.card,body.admin #view section.card:has(>.cards .lead-card){background:transparent;border:0;box-shadow:none;padding:0;margin:18px 0 !important}
+body.admin #view section.card>h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;font-weight:800;color:var(--text2);margin:0 0 10px !important}
+body.admin #view section.card>.cards{display:grid;gap:10px}
+body.admin #view section.card .lead-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 18px;border:var(--bw) solid var(--border);border-left:var(--bw) solid var(--border);border-radius:16px;background:var(--surface);box-shadow:0 1px 2px rgba(20,24,31,.04);padding:14px 18px;margin:0}
+body.admin #view section.card .lead-card::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--border2,#c9ced8)}
+body.admin #view section.card .lead-card.tone-late::before{background:var(--bad-text,#c0392b)}
+body.admin #view section.card .lead-card.tone-next::before{background:var(--ember,#F2801F)}
+body.admin #view section.card .lead-card>.lc-top{grid-column:1;grid-row:1}
+body.admin #view section.card .lead-card>p{grid-column:1}
+body.admin #view section.card .lead-card>.lc-meta{grid-column:2;grid-row:1/span 3;display:flex;gap:8px;align-items:center}
+body.admin #view section.card .lead-card h2{font-size:15px;margin:0}
+@media(max-width:700px){body.admin #view section.card .lead-card{grid-template-columns:1fr}body.admin #view section.card .lead-card>.lc-meta{grid-column:1;grid-row:auto}}
