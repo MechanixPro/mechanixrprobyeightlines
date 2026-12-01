@@ -950,3 +950,19 @@ body.admin .gd>.flow-muted:first-of-type{margin-top:0}
   .gd .flow-d>.flow-row:last-child{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:260px;margin:0}
   .gd .flow-d>.flow-row:last-child .flow-btn{width:100%;justify-content:center;padding:0 10px;font-size:13px}
 }
+
+/* PIN codes, Partner KYC, Garage app estimate lines */
+.pin-bar{display:flex;gap:10px;align-items:center;margin:12px 0}.pin-bar input{flex:1;max-width:420px;height:40px}
+.pin-tablewrap{background:var(--surface);border:var(--bw) solid var(--border);border-radius:16px;overflow:hidden}
+.pin-table{width:100%;margin:0}.pin-table tbody tr{cursor:pointer}.pin-table tbody tr:hover td{background:var(--surface2)}
+.pin-table .mono{font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.kv-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface2);border:var(--bw) solid var(--border);margin:6px 0 12px}
+.kv-tabs .btn{border:0;background:transparent;border-radius:999px;min-height:34px;padding:0 14px;font-weight:600;color:var(--text2)}
+.kv-tabs .btn.primary{background:var(--ink-dark,#14181f);color:#fff}
+.kv-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.kv-row{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;border:var(--bw) solid var(--border);border-radius:16px;background:var(--surface);box-shadow:0 1px 2px rgba(20,24,31,.04);padding:14px 18px;transition:box-shadow .15s,transform .15s}
+.kv-row:hover{box-shadow:0 8px 24px rgba(20,24,31,.09);transform:translateY(-1px)}
+.kv-row .kv-open{flex:1;min-width:0;display:grid;gap:5px;text-align:left;background:none;border:0;padding:0;cursor:pointer;color:var(--text)}
+.kv-row .kv-name{font:700 16px/1.2 var(--font)}.kv-row .kv-sub{font-size:13px;color:var(--text3)}.kv-row .kv-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kv-row .kv-link{flex:none;width:auto !important;border-radius:999px;min-height:36px;padding:0 14px;font-size:13px;font-weight:600;background:var(--surface2);border-color:transparent}
+.gd-lines{width:100%;border-collapse:collapse;margin:8px 0}.gd-lines td{padding:7px 10px;border-bottom:var(--bw) solid var(--border)}.gd-lines tr:last-child td{border-bottom:0}.gd-lines td:first-child{color:var(--text3);width:90px}.gd-lines td.gd-n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}

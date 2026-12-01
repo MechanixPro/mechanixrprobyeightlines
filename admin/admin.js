@@ -585,7 +585,7 @@ function openCustomer(id) {
 /* ---------- garage app (partner garages): the shared desk fills #gdRoot ---------- */
 function garageapp() { return '<h1>Garage app</h1><div id="gdRoot"></div>'; }
 function garages() { return '<h1>Partners</h1><p class="muted">Garages and mechanics in one list. Filter by type, open one to edit it, see its revenue split and its ledger. Deleted garages can be brought back.</p><div id="gvRoot"></div>'; }
-function kyc() { return '<div class="view-head"><h2>Partner KYC</h2><p class="muted">Check the documents of garages and mechanics who are applying, approve them, then take them live.</p></div><div id="kycRoot"></div>'; }
+function kyc() { return '<h1>Partner KYC</h1><p class="muted">Check the documents of garages and mechanics who are applying, approve them, then take them live.</p><div id="kycRoot"></div>'; }
 function whatsapp() { return '<div id="waRoot"></div>'; }
 const waDesk = createWaDesk({ sb, url: C.supabaseUrl, anonKey: C.supabaseAnonKey, toast: (m, bad) => toast(m, bad ? 6000 : 2600) });
 
@@ -2217,9 +2217,9 @@ function openWaitlist(id) {
 /* ---------- PIN codes we serve ---------- */
 function pins() {
   const rows = pinRows(S.pins, S.pq), served = S.pins.filter((p) => p.active).length;
-  return `<div class="toolbar"><p class="small muted" style="margin:0;flex:1">We serve all of Bengaluru. This list is what the website's PIN check and booking form use, and it updates there straight away. Add a PIN code to serve a new area; pause one to stop serving it. ${served} served, ${S.pins.length - served} paused.</p>
-  <input id="pq" type="search" placeholder="Search PIN or area" value="${esc(S.pq)}" aria-label="Search PIN codes">${isOwner() ? '<button class="btn btn-primary btn-sm" type="button" data-act="addPin">Add PIN code</button>' : ''}</div>
-  <div class="list" id="pinlist">${rows.length ? rows.map((r) => `<button class="row mrow" data-pin="${r.pin}"><span><b>${esc(r.pin)}</b><br><span class="meta">${esc(r.name)}</span></span><span class="meta"></span><span class="pill ${r.active ? 'paid' : 'off'}">${r.status}</span></button>`).join('') : '<p class="muted" style="padding:16px">No PIN codes match.</p>'}</div>`;
+  return `<h1>PIN codes</h1><p class="muted">We serve all of Bengaluru. This list is what the website's PIN check and booking form use, and it updates there straight away. ${served} served, ${S.pins.length - served} paused.</p>
+  <div class="toolbar pin-bar"><input id="pq" type="search" placeholder="Search PIN or area" value="${esc(S.pq)}" aria-label="Search PIN codes">${isOwner() ? '<button class="btn btn-primary btn-sm" type="button" data-act="addPin">Add PIN code</button>' : ''}</div>
+  <div class="pin-tablewrap" id="pinlist">${rows.length ? `<table class="grid pin-table"><thead><tr><th>PIN code</th><th>Area shown to customers</th><th>Status</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr data-pin="${r.pin}" tabindex="0"><td><b class="mono">${esc(r.pin)}</b></td><td>${esc(r.name)}</td><td><span class="pill ${r.active ? 'paid' : 'off'}">${r.status}</span></td><td class="num"><button class="btn btn-ghost btn-sm" type="button" data-pin="${r.pin}">${isOwner() ? 'Edit' : 'View'}</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="padding:16px">No PIN codes match.</p>'}</div>`;
 }
 function openPin(pin) {
   const p = pin === 'new' ? { pin: '', name: '', active: true } : S.pins.find((x) => x.pin === pin); if (!p) return;
