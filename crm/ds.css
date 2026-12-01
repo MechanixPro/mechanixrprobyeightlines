@@ -738,3 +738,30 @@ table.needs{table-layout:auto}
 .sk-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 16px}.sk-tile{height:88px;border-radius:var(--radius)}
 .sk-table{background:var(--surface);border:var(--bw) solid var(--border);border-radius:var(--radius);padding:12px}.sk-row{height:34px;margin:8px 0;border-radius:8px}
 @media(max-width:700px){.sk-tiles{grid-template-columns:1fr 1fr}}
+
+/* Enquiries rows: one slim progress line (done steps small, only the current step named), as on a phone */
+@media(min-width:701px){
+  button.row[data-lead] .steps.compact{display:flex;gap:3px;min-width:0!important;margin:8px 0 0;max-width:420px}
+  button.row[data-lead] .steps.compact .step{flex:1 1 0;height:6px;padding:0;font-size:0;border-radius:var(--radius-pill);overflow:hidden}
+  button.row[data-lead] .steps.compact .step.current{flex:0 0 auto;height:auto;padding:3px 12px;font-size:12px;overflow:visible;font-weight:600}
+  button.row[data-lead] .steps.compact .step.current>span{display:block;white-space:nowrap}
+}
+button.row[data-lead]{padding-top:14px;padding-bottom:14px}
+/* Dispatch: details on the left, the buttons in a column on the right; quieter section headings */
+@media(min-width:900px) and (hover:hover){
+  .flow-dispatch .flow-d{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;align-items:center;padding:14px 18px}
+  .flow-dispatch .flow-d>*{grid-column:1}
+  .flow-dispatch .flow-d>.flow-row:last-child{grid-column:2;grid-row:1/span 8;flex-direction:column;align-items:stretch;min-width:132px;margin:0}
+  .flow-dispatch .flow-d>.flow-row:last-child .flow-btn{width:100%;justify-content:center}
+}
+.flow-dhead{display:flex;align-items:center;gap:8px;margin:20px 0 10px;padding:0 0 8px;border-bottom:var(--bw) solid var(--border);background:transparent;color:var(--text);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.flow-dhead-paid{color:var(--good-text)}
+.flow-dcount{font-weight:600}
+
+/* Enquiries and Bookings lists on a desktop: three fixed columns so every row lines up, a hairline between rows */
+@media(min-width:900px) and (hover:hover){
+  #view .list>button.row[data-lead]{display:grid;grid-template-columns:150px minmax(0,1fr) 210px;gap:20px;align-items:start;width:100%;text-align:left;border-bottom:var(--bw) solid var(--border);transition:background var(--t-fast)}
+  #view .list>button.row[data-lead]:last-child{border-bottom:0}
+  #view .list>button.row[data-lead]:hover{background:var(--surface2)}
+  #view .list>button.row[data-lead]>span:last-child{text-align:right}
+}
