@@ -107,3 +107,12 @@ test('admin.js wires the banner, the dialog, the save path and the completion ho
   // an unreadable invoice table must not list every booking as missing
   assert.match(a, /\(S\.failed \|\| \[\]\)\.includes\('invoices'\) \? \[\]/);
 });
+
+test('a booking missing its vehicle number gets an inline field and Save button in the review dialog', async () => {
+  const { reviewHtml } = await import('../admin/invoice-auto.js');
+  const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), inr = (n) => '₹' + n;
+  const h = reviewHtml([{ id: 'l1', bookingId: 'MP-1', first: 'Asha', name: 'Asha', phone: '9000000001', reg: '', vehicle: 'Honda', total: 0, reason: 'Missing vehicle number' }], { esc, inr });
+  assert.match(h, /data-fix="reg"/); assert.match(h, /data-act="invMissingFix"/); assert.doesNotMatch(h, /data-fix="name"/);
+  const h2 = reviewHtml([{ id: 'l2', bookingId: 'MP-2', first: 'B', name: 'B', phone: '', reg: 'KA01AB1234', vehicle: '', total: 0, reason: 'Missing mobile number, vehicle number' }], { esc, inr });
+  assert.match(h2, /data-fix="phone"/); assert.match(h2, /data-fix="reg"/);
+});

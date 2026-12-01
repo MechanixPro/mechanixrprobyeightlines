@@ -1484,9 +1484,23 @@ const ACT = {
     if (!missingList().length) return toast('Every completed booking already has an invoice');
     const plans = await planMissing(); S.imiss = plans;
     $('#imiss')?.remove(); const m = document.createElement('div'); m.id = 'imiss'; m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Create missing invoices');
-    m.innerHTML = reviewHtml(plans, { esc, inr }); document.body.appendChild(m); m.querySelector('[data-act="invMissingGo"]')?.focus();
+    m.innerHTML = reviewHtml(plans, { esc, inr }); document.body.appendChild(m); document.body.classList.add('modal-open'); (m.querySelector('[data-fix]') || m.querySelector('[data-act="invMissingGo"]'))?.focus();
   },
-  invMissingClose() { $('#imiss')?.remove(); S.imiss = null; },
+  invMissingClose() { $('#imiss')?.remove(); S.imiss = null; document.body.classList.remove('modal-open'); },
+  async invMissingFix(btn) {
+    const row = btn.closest('.imiss-row'), l = row && S.leads.find((x) => x.id === row.dataset.lead); if (!l) return;
+    const g = (k) => row.querySelector('[data-fix="' + k + '"]'), val = (k) => (g(k) ? g(k).value : '');
+    const name = g('name') ? val('name').trim() : String(l.name || '').trim(), phone = g('phone') ? val('phone').replace(/\D/g, '').slice(-10) : String(l.phone || '').replace(/\D/g, '').slice(-10), reg = g('reg') ? val('reg').replace(/[^A-Za-z0-9]/g, '').toUpperCase() : (String((bikeOf(l) || {}).reg_no || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase());
+    if (name.length < 2) return toast('Add the customer name');
+    if (!/^[6-9]\d{9}$/.test(phone)) return toast('Add a 10-digit mobile number');
+    if (reg.length < 4 || reg.length > 12) return toast('Add the vehicle number, letters and digits only, for example KA05MQ1234');
+    btn.disabled = true;
+    try { await persistDetails(l, { name, phone, reg, email: '' }); await audit('invoice_details_saved', { ref: l.ref }); }
+    catch (e) { btn.disabled = false; return toast('Could not save the details: ' + (e.message || 'try again')); }
+    await Promise.all([loadLeads(), loadPeople()]);
+    const plans = await planMissing(); S.imiss = plans; const m = $('#imiss'); if (m) { m.innerHTML = reviewHtml(plans, { esc, inr }); const nx = m.querySelector('[data-fix]') || m.querySelector('[data-act="invMissingGo"]'); if (nx) nx.focus(); }
+    toast('Saved. ' + (plans.filter((x) => !x.reason).length) + ' ready to create');
+  },
   async invMissingGo(btn) {
     const plans = S.imiss || []; if (!plans.length || S.imissBusy) return;
     S.imissBusy = true; btn.disabled = true; const prog = $('#imiss-progress');
@@ -1855,18 +1869,7 @@ const ACT = {
     if (!/^[6-9]\d{9}$/.test(phone)) return toast('Add a 10-digit mobile number');
     if (reg.length < 4 || reg.length > 12) return toast('Add the vehicle number, letters and digits only, for example KA05MQ1234');
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Check the email, or leave it empty');
-    try {
-      // The customer: the one on the booking, else the one with this mobile number, else a new one. Older bookings may have none.
-      let cid = l.customer_id, bid = l.bike_id || bikeOf(l)?.id || null;
-      const same = (await sb.from('customers').select('id').eq('phone', phone).maybeSingle()).data;
-      if (cid && same && same.id !== cid) cid = same.id; // this number already belongs to another customer record: use that one
-      if (cid) { const { error } = await sb.from('customers').update({ name, phone, email: email || null }).eq('id', cid); if (error) throw error; }
-      else { const { data, error } = await sb.from('customers').upsert({ phone, name, email: email || null }, { onConflict: 'phone' }).select('id').single(); if (error) throw error; cid = data.id; }
-      if (bid && cid !== l.customer_id) { const { data: b0 } = await sb.from('bikes').select('customer_id').eq('id', bid).maybeSingle(); if (b0 && b0.customer_id !== cid) bid = null; }
-      if (bid) { const { error } = await sb.from('bikes').update({ reg_no: reg }).eq('id', bid); if (error) throw error; }
-      else { const { data, error } = await sb.from('bikes').insert({ customer_id: cid, reg_no: reg }).select('id').single(); if (error) throw error; bid = data.id; }
-      const { error } = await sb.from('leads').update({ name, phone, customer_id: cid, bike_id: bid, ...(email ? { email } : {}) }).eq('id', l.id); if (error) throw error;
-      await audit('invoice_details_saved', { ref: l.ref });
+    try { await persistDetails(l, { name, phone, reg, email });
     } catch (e) { return toast('Could not save the details: ' + (e.message || 'try again')); }
     toast('Details saved'); const kept = keepInvoiceEdits(); await Promise.all([loadLeads(), loadPeople()]); await openInvoice(S.leads.find((x) => x.id === l.id), { quick: true }); restoreInvoiceEdits(kept);
   },
@@ -2341,6 +2344,19 @@ async function saveInvoiceCopy(lead, via) { return (await saveInvoiceCopyEx(lead
 // Completed bookings with no live invoice, the review dialog, and the bulk create. Admin only: the invoices table is admin only.
 const missingList = () => ((S.failed || []).includes('invoices') ? [] : missingInvoiceCandidates(S.leads, S.invoicesAll)); // an unreadable invoice table must not make every booking look uninvoiced
 const hasLiveInvoice = (id) => S.invoices.some((r) => r.lead_id === id);
+async function persistDetails(l, { name, phone, reg, email }) {
+  // The customer: the one on the booking, else the one with this mobile number, else a new one. Older bookings may have none.
+  let cid = l.customer_id, bid = l.bike_id || bikeOf(l)?.id || null;
+  const same = (await sb.from('customers').select('id').eq('phone', phone).maybeSingle()).data;
+  if (cid && same && same.id !== cid) cid = same.id; // this number already belongs to another customer record: use that one
+  if (cid) { const { error } = await sb.from('customers').update({ name, phone, email: email || null }).eq('id', cid); if (error) throw error; }
+  else { const { data, error } = await sb.from('customers').upsert({ phone, name, email: email || null }, { onConflict: 'phone' }).select('id').single(); if (error) throw error; cid = data.id; }
+  if (bid && cid !== l.customer_id) { const { data: b0 } = await sb.from('bikes').select('customer_id').eq('id', bid).maybeSingle(); if (b0 && b0.customer_id !== cid) bid = null; }
+  if (bid) { const { error } = await sb.from('bikes').update({ reg_no: reg }).eq('id', bid); if (error) throw error; }
+  else { const { data, error } = await sb.from('bikes').insert({ customer_id: cid, reg_no: reg }).select('id').single(); if (error) throw error; bid = data.id; }
+  const { error } = await sb.from('leads').update({ name, phone, customer_id: cid, bike_id: bid, ...(email ? { email } : {}) }).eq('id', l.id); if (error) throw error;
+  await audit('invoice_details_saved', { ref: l.ref });
+}
 async function planMissing() { const c = missingList(); await Promise.all(c.map((l) => attachQuote(l))); return planCandidates(c, (l) => buildInvoice(l, S.services, { customer: S.customers.find((x) => x.id === l.customer_id) || null, bike: bikeOf(l) })); }
 // Automatic invoice after Admin completes a booking. Best effort: the completion is already saved and is never undone.
 // Crew cannot write invoices (the table is admin only), so Crew does nothing automatic; the Admin banner "Create missing invoices" picks those bookings up.

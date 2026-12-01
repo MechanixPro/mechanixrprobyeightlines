@@ -28,7 +28,7 @@ export function planCandidates(candidates, build) {
   return candidates.map((l) => {
     let built = null, reason = '';
     try { built = build(l); reason = invoiceProblem(l, built); } catch (e) { reason = 'Could not work out the invoice: ' + ((e && e.message) || 'error'); }
-    return { id: l.id, lead: l, bookingId: l.booking_id || '', first: firstName(l.name), vehicle: built && built.vehicle ? [built.vehicle.reg, built.vehicle.label].filter(Boolean).join(' · ') : '', total: built ? built.total : 0, reason };
+    return { id: l.id, lead: l, bookingId: l.booking_id || '', first: firstName(l.name), name: String(l.name || '').trim(), phone: String(l.phone || '').replace(/\D/g, '').slice(-10), reg: built && built.vehicle ? built.vehicle.reg || '' : '', vehicle: built && built.vehicle ? [built.vehicle.reg, built.vehicle.label].filter(Boolean).join(' · ') : '', total: built ? built.total : 0, reason };
   });
 }
 
@@ -41,10 +41,17 @@ export function bannerHtml(count) {
 /** The review dialog. `esc` and `inr` are the admin's own helpers. */
 export function reviewHtml(plans, { esc, inr }) {
   const ok = plans.filter((p) => !p.reason), skip = plans.length - ok.length;
-  const rows = plans.map((p) => `<tr class="imiss-row" data-lead="${esc(p.id)}"><td><b class="mono">${esc(p.bookingId || 'No ID yet')}</b><br>${p.reason ? `<span class="pill p-bad">Cannot create</span><br><span class="tiny muted">${esc(p.reason)}</span>` : `<span class="pill paid">Ready</span> <b>${inr(p.total)}</b>`}</td><td>${esc(p.first)}</td><td>${esc(p.vehicle || '—')}</td></tr>`).join('');
-  return `<div class="modal-box imiss-box" style="width:min(760px,100%);max-height:90vh;overflow:auto"><h2 style="margin:0 0 6px">Create missing invoices</h2>
-    <p class="muted" style="margin:0 0 10px">${ok.length} ready${skip ? `, ${skip} cannot be created yet` : ''}. Each invoice is saved to the register with the booking's current details. Nothing is printed or emailed.</p>
-    <div style="overflow-x:auto"><table class="rtable"><thead><tr><th>Booking, status, total</th><th>Customer</th><th>Vehicle</th></tr></thead><tbody>${rows}</tbody></table></div>
+  const fix = (p) => {
+    const r = String(p.reason || ''), f = [];
+    if (/customer name/.test(r)) f.push(`<label class="imiss-f"><span>Customer name</span><input data-fix="name" maxlength="80" autocomplete="off" value="${esc(/^customer$/i.test(p.name) ? '' : p.name)}"></label>`);
+    if (/mobile number/.test(r)) f.push(`<label class="imiss-f"><span>Mobile number</span><input data-fix="phone" inputmode="numeric" maxlength="12" autocomplete="off" value="${esc(p.phone)}"></label>`);
+    if (/vehicle number/.test(r)) f.push(`<label class="imiss-f"><span>Vehicle number</span><input data-fix="reg" maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="KA05MQ1234" value="${esc(p.reg)}"></label>`);
+    return f.length ? `<div class="imiss-fix">${f.join('')}<button class="btn btn-primary btn-sm" type="button" data-act="invMissingFix">Save</button></div>` : '';
+  };
+  const rows = plans.map((p) => `<tr class="imiss-row" data-lead="${esc(p.id)}"><td><b class="mono">${esc(p.bookingId || 'No ID yet')}</b><br>${p.reason ? `<span class="pill p-bad">Cannot create yet</span><br><span class="tiny muted">${esc(p.reason)}</span>` : `<span class="pill paid">Ready</span> <b>${inr(p.total)}</b>`}</td><td>${esc(p.first)}</td><td>${esc(p.vehicle || '—')}${fix(p)}</td></tr>`).join('');
+  return `<div class="modal-box imiss-box" style="width:min(820px,100%)"><h2 style="margin:0 0 6px">Create missing invoices</h2>
+    <p class="muted" style="margin:0 0 10px">${ok.length} ready${skip ? `, ${skip} cannot be created yet` : ''}. Fix what is missing right here, then create them. Nothing is printed or emailed.</p>
+    <div class="imiss-body"><table class="rtable"><thead><tr><th>Booking, status, total</th><th>Customer</th><th>Vehicle</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="tiny muted" id="imiss-progress" role="status" aria-live="polite" style="margin:10px 0 0"></p>
     <div class="modal-btns" style="flex-wrap:wrap"><button class="btn btn-ghost" type="button" data-act="invMissingClose">Close</button><button class="btn btn-primary" type="button" data-act="invMissingGo"${ok.length ? '' : ' disabled'}>Create ${ok.length} invoice${ok.length === 1 ? '' : 's'}</button></div></div>`;
 }
