@@ -811,3 +811,13 @@ button.row[data-lead]{padding-top:14px;padding-bottom:14px}
 .tg-head .mt-f,.sp-head .mt-f{flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;max-width:none;justify-content:flex-start}
 .tg-head .mt-f select,.sp-head .mt-f select{height:36px;min-height:36px;width:auto;min-width:140px}
 .mt-sales .mt-table th,.mt-sales .mt-table td{padding:var(--s2) 10px}
+
+/* Partner ledgers: table on desktop, the open partner's ledger below it; cards on phones */
+.ml-tablewrap{display:none}
+@media(min-width:900px) and (hover:hover){
+  .ml-tablewrap{display:block;margin-top:14px;background:var(--surface);border:var(--bw) solid var(--border);border-radius:var(--radius-fi,14px);overflow:hidden}
+  .ml-table{width:100%;margin:0}.ml-table td{vertical-align:middle}.ml-table .meta{font-size:12px;color:var(--text3)}
+  .ml-table tr.is-open td{background:var(--surface2)}
+  .ml-card:not(.is-open){display:none}.ml-card.is-open>.ml-head{display:none}
+}
+.ml-table .bk-name{display:grid;gap:3px}
